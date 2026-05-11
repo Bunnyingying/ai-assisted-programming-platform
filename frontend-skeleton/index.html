@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI辅助编程课程资源</title>
+    <link rel="stylesheet" href="/styles.css?v=20260509-6" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+          <div class="brand-block">
+            <p class="eyebrow">AI Course Platform</p>
+            <a class="brand-link" href="#/">AI辅助编程<br />课程资源</a>
+            <p class="sidebar-copy">
+              课程资源预览、下载说明、在线执行与作业提交流程统一入口。
+            </p>
+          </div>
+
+          <div class="session-card">
+            <label for="roleSelect">切换身份</label>
+            <select id="roleSelect">
+              <option value="student">学生</option>
+              <option value="teacher">教师</option>
+              <option value="admin">管理员</option>
+            </select>
+            <button id="applyRoleButton" class="primary-button" type="button">应用身份</button>
+            <div id="sessionSummary" class="session-summary"></div>
+          </div>
+
+          <nav class="nav-links" id="navLinks"></nav>
+        </div>
+      </aside>
+
+      <main class="main-panel">
+        <header class="page-header">
+          <div class="page-title-wrap">
+            <button
+              id="backButton"
+              class="back-button"
+              type="button"
+              aria-label="返回上一页"
+              hidden
+            >
+              ←
+            </button>
+            <div>
+              <p class="eyebrow">MVP Frontend</p>
+              <h1 id="pageTitle"><a id="pageTitleLink" href="#/">AI辅助编程课程资源</a></h1>
+              <p id="pageContext" class="page-context"></p>
+            </div>
+          </div>
+        </header>
+
+        <section class="sticky-toolbar" id="stickyToolbar">
+          <div class="search-wrap">
+            <input
+              id="keywordInput"
+              type="search"
+              placeholder="搜索课程、技术栈或资源关键词"
+            />
+            <button id="searchButton" type="button">搜索</button>
+          </div>
+          <nav id="sectionNav" class="section-nav" aria-label="页面分区导航"></nav>
+        </section>
+
+        <section id="statusBar" class="status-bar"></section>
+        <section id="app"></section>
+      </main>
+    </div>
+
+    <button id="scrollTopButton" class="scroll-top-button" type="button" aria-label="返回顶部">
+      ↑
+    </button>
+
+    <script type="module" src="/src/main.js?v=20260509-6"></script>
+  </body>
+</html>

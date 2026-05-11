@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌌 校园星空留言板 - 3D Interactive</title>
+    <style>
+        :root {
+            --cyan: #00e5ff;
+            --magenta: #e040fb;
+            --gold: #ffd740;
+            --green: #69f0ae;
+            --blue: #448aff;
+            --deep-bg: #0a0a1a;
+            --panel-bg: rgba(15, 15, 40, 0.55);
+            --panel-border: rgba(255, 255, 255, 0.12);
+            --text-primary: #e0e0f0;
+            --text-secondary: #b0b0cc;
+            --glow-cyan: 0 0 20px rgba(0, 229, 255, 0.4);
+            --glow-magenta: 0 0 20px rgba(224, 64, 251, 0.4);
+            --font-mono: 'SF Mono', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #06060f;
+            font-family: var(--font-sans);
+            cursor: default;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+        }
+
+        /* 顶部标题 */
+        #title-bar {
+            position: fixed;
+            top: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            pointer-events: none;
+            text-align: center;
+        }
+        #title-bar .main-title {
+            font-family: var(--font-mono);
+            font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            background: linear-gradient(135deg, #c0d0ff 0%, #80d8ff 30%, #b388ff 60%, #80d8ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 18px rgba(140, 180, 255, 0.6));
+            animation: titleShimmer 4s ease-in-out infinite;
+        }
+        #title-bar .subtitle {
+            font-size: 0.7rem;
+            letter-spacing: 0.2em;
+            color: rgba(180, 200, 240, 0.7);
+            margin-top: 2px;
+            font-family: var(--font-mono);
+        }
+        @keyframes titleShimmer {
+            0%,
+            100% {
+                filter: drop-shadow(0 0 18px rgba(140, 180, 255, 0.5));
+            }
+            50% {
+                filter: drop-shadow(0 0 32px rgba(160, 200, 255, 0.85));
+            }
+        }
+
+        /* 提示文字 */
+        #hint-text {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            pointer-events: none;
+            font-size: 0.75rem;
+            color: rgba(200, 210, 240, 0.55);
+            letter-spacing: 0.06em;
+            font-family: var(--font-mono);
+            transition: opacity 0.8s;
+            animation: hintPulse 3s ease-in-out infinite;
+        }
+        @keyframes hintPulse {
+            0%,
+            100% {
+                opacity: 0.4;
+            }
+            50% {
+                opacity: 0.85;
+            }
+        }
+
+        /* 右侧发布面板 - 磨砂玻璃 */
+        #publish-panel {
+            position: fixed;
+            right: 24px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 20;
+            width: 280px;
+            padding: 28px 22px 24px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(28px) saturate(140%);
+            -webkit-backdrop-filter: blur(28px) saturate(140%);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04),
+                0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #publish-panel:hover {
+            box-shadow: 0 12px 50px rgba(0, 0, 0, 0.55),
+                inset 0 1px 0 rgba(255, 255, 255, 0.06),
+                0 0 30px rgba(100, 160, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+        #publish-panel .panel-header {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            color: #c8d8f8;
+            margin-bottom: 18px;
+            text-align: center;
+            position: relative;
+        }
+        #publish-panel .panel-header::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 1.5px;
+            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+            border-radius: 2px;
+        }
+        #publish-panel label {
+            display: block;
+            font-size: 0.7rem;
+            letter-spacing: 0.05em;
+            color: rgba(180, 195, 220, 0.8);
+            margin-bottom: 5px;
+            font-family: var(--font-mono);
+        }
+        #publish-panel input,
+        #publish-panel textarea {
+            width: 100%;
+            background: rgba(10, 10, 30, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: #d0d8f0;
+            font-family: var(--font-sans);
+            font-size: 0.85rem;
+            outline: none;
+            transition: all 0.3s;
+            resize: none;
+            margin-bottom: 14px;
+            letter-spacing: 0.02em;
+        }
+        #publish-panel input:focus,
+        #publish-panel textarea:focus {
+            border-color: rgba(100, 180, 255, 0.5);
+            box-shadow: 0 0 18px rgba(80, 150, 255, 0.2), inset 0 0 8px rgba(80, 150, 255, 0.05);
+            background: rgba(15, 15, 40, 0.75);
+        }
+        #publish-panel input::placeholder,
+        #publish-panel textarea::placeholder {
+            color: rgba(150, 165, 200, 0.4);
+        }
+        #publish-panel textarea {
+            min-height: 80px;
+            line-height: 1.5;
+        }
+        #publish-btn {
+            width: 100%;
+            padding: 11px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(60, 120, 220, 0.7), rgba(100, 60, 200, 0.7));
+            color: #e8ecff;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 18px rgba(80, 120, 220, 0.3);
+            margin-bottom: 10px;
+        }
+        #publish-btn:hover {
+            background: linear-gradient(135deg, rgba(80, 150, 240, 0.85), rgba(130, 80, 220, 0.85));
+            box-shadow: 0 6px 28px rgba(100, 140, 240, 0.5);
+            transform: translateY(-1px);
+        }
+        #publish-btn:active {
+            transform: scale(0.96);
+            transition: transform 0.1s;
+        }
+        #publish-btn::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -60%;
+            width: 40%;
+            height: 200%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transform: skewX(-20deg);
+            animation: btnShine 3s ease-in-out infinite;
+        }
+        @keyframes btnShine {
+            0%,
+            100% {
+                left: -60%;
+            }
+            50% {
+                left: 120%;
+            }
+        }
+        #list-toggle-btn {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #c8d4f8;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+        #list-toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 0 20px rgba(100, 180, 255, 0.15);
+        }
+
+        /* 悬停提示tooltip */
+        #hover-tooltip {
+            position: fixed;
+            z-index: 30;
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(-50%, -130%);
+            background: rgba(15, 15, 35, 0.9);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 8px 16px;
+            color: #e0e8f8;
+            font-size: 0.8rem;
+            font-family: var(--font-sans);
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(100, 160, 240, 0.25);
+            transition: opacity 0.2s;
+            max-width: 260px;
+            text-overflow: ellipsis;
+            overflow: hidden;
+        }
+        #hover-tooltip.visible {
+            opacity: 1;
+        }
+        #hover-tooltip .tooltip-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            margin-right: 7px;
+            vertical-align: middle;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        /* 模态框 */
+        #modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s;
+        }
+        #modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #modal-box {
+            background: rgba(18, 18, 45, 0.85);
+            backdrop-filter: blur(30px) saturate(150%);
+            -webkit-backdrop-filter: blur(30px) saturate(150%);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 32px 28px 24px;
+            width: 90%;
+            max-width: 440px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(100, 150, 240, 0.2),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            transform: translateY(20px) scale(0.96);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+        #modal-overlay.active #modal-box {
+            transform: translateY(0) scale(1);
+        }
+        #modal-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            cursor: pointer;
+            color: #c8d0e8;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s;
+            line-height: 1;
+        }
+        #modal-close:hover {
+            background: rgba(255, 80, 100, 0.25);
+            border-color: rgba(255, 120, 140, 0.5);
+            color: #ffb0b8;
+            box-shadow: 0 0 16px rgba(255, 80, 100, 0.35);
+        }
+        #modal-delete {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 6px 18px;
+            background: #ff4466;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+        #modal-delete:hover {
+            background: #ff6688;
+        }
+        #modal-nickname {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            letter-spacing: 0.06em;
+            color: #90b8f0;
+            margin-bottom: 4px;
+        }
+        #modal-time {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: rgba(160, 180, 210, 0.6);
+            margin-bottom: 16px;
+            letter-spacing: 0.03em;
+        }
+        #modal-content {
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            color: #d8e0f4;
+            line-height: 1.7;
+            letter-spacing: 0.02em;
+            word-break: break-word;
+        }
+
+        /* 消息列表侧边栏 */
+        #message-list-panel {
+            position: fixed;
+            left: -380px;
+            top: 0;
+            bottom: 0;
+            width: 360px;
+            background: rgba(10, 10, 30, 0.75);
+            backdrop-filter: blur(30px) saturate(150%);
+            -webkit-backdrop-filter: blur(30px) saturate(150%);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 40;
+            box-shadow: 4px 0 30px rgba(0, 0, 0, 0.6);
+            transition: left 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 16px;
+        }
+        #message-list-panel.open {
+            left: 0;
+        }
+        #close-list-btn {
+            align-self: flex-end;
+            background: none;
+            border: none;
+            color: #aab8e0;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 4px 8px;
+        }
+        #list-title {
+            font-family: var(--font-mono);
+            font-size: 1rem;
+            color: #d0daf0;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        #list-container {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-right: 4px;
+        }
+        .list-card {
+            background: rgba(20, 20, 50, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px 14px;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: all 0.2s;
+            position: relative;
+        }
+        .list-card:hover {
+            border-color: rgba(100, 160, 240, 0.4);
+            background: rgba(30, 30, 60, 0.7);
+        }
+        .list-card .lc-nick {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: #90b8f0;
+            margin-bottom: 4px;
+        }
+        .list-card .lc-time {
+            font-size: 0.6rem;
+            color: rgba(160, 180, 210, 0.6);
+            margin-bottom: 8px;
+        }
+        .list-card .lc-content {
+            font-size: 0.8rem;
+            color: #c8d4f0;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+        .card-delete {
+            position: absolute;
+            top: 6px;
+            right: 10px;
+            color: #ff6688;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: color 0.2s;
+        }
+        .card-delete:hover {
+            color: #ff8899;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            #publish-panel {
+                right: 8px;
+                width: 240px;
+                padding: 20px 16px 18px;
+                border-radius: 16px;
+            }
+            #message-list-panel {
+                width: 280px;
+                left: -300px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Three.js 画布容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 顶部标题 -->
+    <div id="title-bar">
+        <div class="main-title">✦ 校园星空留言板 ✦</div>
+        <div class="subtitle">CAMPUS · STARFIELD · MESSAGES</div>
+    </div>
+
+    <!-- 操作提示 -->
+    <div id="hint-text">🖱 拖拽旋转 &nbsp;|&nbsp; 滚轮缩放 &nbsp;|&nbsp; 悬停光点查看 &nbsp;|&nbsp; 点击光点阅读</div>
+
+    <!-- 右侧发布面板 -->
+    <div id="publish-panel">
+        <div class="panel-header">💫 留下你的话语</div>
+        <label for="nickname-input">昵称</label>
+        <input type="text" id="nickname-input" placeholder="你的昵称..." maxlength="20" />
+        <label for="content-input">留言内容</label>
+        <textarea id="content-input" placeholder="写下你想说的话..." maxlength="300"></textarea>
+        <button id="publish-btn">✦ 发射到星空</button>
+        <button id="list-toggle-btn">📋 查看留言板</button>
+    </div>
+
+    <!-- 悬停提示 -->
+    <div id="hover-tooltip">
+        <span class="tooltip-dot"></span>
+        <span class="tooltip-text"></span>
+    </div>
+
+    <!-- 模态框 -->
+    <div id="modal-overlay">
+        <div id="modal-box">
+            <button id="modal-close">✕</button>
+            <div id="modal-nickname"></div>
+            <div id="modal-time"></div>
+            <div id="modal-content"></div>
+            <button id="modal-delete">🗑 删除这条留言</button>
+        </div>
+    </div>
+
+    <!-- 留言列表侧边栏 -->
+    <div id="message-list-panel">
+        <button id="close-list-btn">✕</button>
+        <div id="list-title">📨 所有留言</div>
+        <div id="list-container"></div>
+    </div>
+
+    <!-- Three.js Import Map -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ==================== DOM 元素 ====================
+        const container = document.getElementById('canvas-container');
+        const hoverTooltip = document.getElementById('hover-tooltip');
+        const tooltipText = hoverTooltip.querySelector('.tooltip-text');
+        const tooltipDot = hoverTooltip.querySelector('.tooltip-dot');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalNickname = document.getElementById('modal-nickname');
+        const modalTime = document.getElementById('modal-time');
+        const modalContent = document.getElementById('modal-content');
+        const modalClose = document.getElementById('modal-close');
+        const modalDeleteBtn = document.getElementById('modal-delete');
+        const publishBtn = document.getElementById('publish-btn');
+        const nicknameInput = document.getElementById('nickname-input');
+        const contentInput = document.getElementById('content-input');
+        const hintText = document.getElementById('hint-text');
+        const listToggleBtn = document.getElementById('list-toggle-btn');
+        const messageListPanel = document.getElementById('message-list-panel');
+        const closeListBtn = document.getElementById('close-list-btn');
+        const listContainer = document.getElementById('list-container');
+
+        // ==================== Three.js 初始化 ====================
+        const scene = new THREE.Scene();
+
+        // 相机
+        const camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.5, 80);
+        camera.position.set(0, 2.5, 13);
+        camera.lookAt(0, 0, 0);
+
+        // 渲染器
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.3;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 5;
+        controls.maxDistance = 25;
+        controls.maxPolarAngle = Math.PI * 0.78;
+        controls.target.set(0, 0.2, 0);
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.25;
+        controls.update();
+
+        // ==================== 光照 ====================
+        scene.add(new THREE.AmbientLight(0x1a1a40, 1.8));
+        const pointLight1 = new THREE.PointLight(0x8899ff, 40, 20, 1.5);
+        pointLight1.position.set(5, 4, 6);
+        scene.add(pointLight1);
+        const pointLight2 = new THREE.PointLight(0xff7799, 20, 15, 1.5);
+        pointLight2.position.set(-5, -2, -4);
+        scene.add(pointLight2);
+        const pointLight3 = new THREE.PointLight(0x66ddff, 30, 18, 1.5);
+        pointLight3.position.set(0, 6, -2);
+        scene.add(pointLight3);
+
+        // ==================== 星空背景 ====================
+        const starsCount = 2200;
+        const starsGeom = new THREE.BufferGeometry();
+        const starsPositions = new Float32Array(starsCount * 3);
+        const starsSizes = new Float32Array(starsCount);
+        const starsColors = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount; i++) {
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            const radius = 28 + Math.random() * 22;
+            starsPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+            starsPositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+            starsPositions[i * 3 + 2] = radius * Math.cos(phi);
+            starsSizes[i] = Math.random() * 2.2 + 0.3;
+            const colorChoice = Math.random();
+            if (colorChoice < 0.6) {
+                starsColors[i * 3] = 0.7 + Math.random() * 0.3;
+                starsColors[i * 3 + 1] = 0.75 + Math.random() * 0.25;
+                starsColors[i * 3 + 2] = 0.85 + Math.random() * 0.15;
+            } else if (colorChoice < 0.85) {
+                starsColors[i * 3] = 0.5 + Math.random() * 0.3;
+                starsColors[i * 3 + 1] = 0.6 + Math.random() * 0.3;
+                starsColors[i * 3 + 2] = 0.9 + Math.random() * 0.1;
+            } else {
+                starsColors[i * 3] = 0.9 + Math.random() * 0.1;
+                starsColors[i * 3 + 1] = 0.7 + Math.random() * 0.2;
+                starsColors[i * 3 + 2] = 0.4 + Math.random() * 0.3;
+            }
+        }
+        starsGeom.setAttribute('position', new THREE.BufferAttribute(starsPositions, 3));
+        starsGeom.setAttribute('size', new THREE.BufferAttribute(starsSizes, 1));
+        starsGeom.setAttribute('color', new THREE.BufferAttribute(starsColors, 3));
+        const starsMat = new THREE.PointsMaterial({
+            size: 0.08,
+            vertexColors: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.85,
+            sizeAttenuation: true,
+        });
+        const stars = new THREE.Points(starsGeom, starsMat);
+        scene.add(stars);
+
+        // ==================== 发光星球 ====================
+        const planetGroup = new THREE.Group();
+        scene.add(planetGroup);
+
+        const planetRadius = 2.0;
+        const planetGeom = new THREE.SphereGeometry(planetRadius, 72, 72);
+        const planetMaterial = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color('#3a3af0'),
+            emissive: new THREE.Color('#1a1a80'),
+            emissiveIntensity: 0.9,
+            roughness: 0.25,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.72,
+            clearcoat: 0.3,
+            clearcoatRoughness: 0.4,
+            envMapIntensity: 0.2,
+            depthWrite: true,
+        });
+        const planetMesh = new THREE.Mesh(planetGeom, planetMaterial);
+        planetGroup.add(planetMesh);
+
+        const wireframeGeom = new THREE.SphereGeometry(planetRadius + 0.03, 48, 48);
+        const wireframeMat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color('#8899ff'),
+            wireframe: true,
+            transparent: true,
+            opacity: 0.14,
+            depthWrite: false,
+        });
+        const wireframeMesh = new THREE.Mesh(wireframeGeom, wireframeMat);
+        planetGroup.add(wireframeMesh);
+
+        const innerGlowGeom = new THREE.SphereGeometry(planetRadius + 0.08, 48, 48);
+        const innerGlowMat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color('#5555cc'),
+            transparent: true,
+            opacity: 0.09,
+            depthWrite: false,
+            side: THREE.BackSide,
+        });
+        const innerGlowMesh = new THREE.Mesh(innerGlowGeom, innerGlowMat);
+        planetGroup.add(innerGlowMesh);
+
+        function createGlowSprite(colorHex, size, opacity) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+            gradient.addColorStop(0, colorHex);
+            gradient.addColorStop(0.15, colorHex);
+            gradient.addColorStop(0.5, 'rgba(60,60,180,0.25)');
+            gradient.addColorStop(0.75, 'rgba(20,20,60,0.05)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 256, 256);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            const spriteMat = new THREE.SpriteMaterial({
+                map: texture,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: opacity,
+            });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.scale.set(size, size, 1);
+            return sprite;
+        }
+
+        const glowSprite1 = createGlowSprite('#6666ee', 14, 0.55);
+        planetGroup.add(glowSprite1);
+        const glowSprite2 = createGlowSprite('#4444cc', 10, 0.35);
+        planetGroup.add(glowSprite2);
+
+        // ==================== 轨道环 ====================
+        function createOrbitRing(radius, tubeRadius, colorHex, opacity, inclinationX, inclinationZ) {
+            const torusGeom = new THREE.TorusGeometry(radius, tubeRadius, 16, 180);
+            const torusMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(colorHex),
+                emissive: new THREE.Color(colorHex),
+                emissiveIntensity: 0.8,
+                roughness: 0.3,
+                metalness: 0.6,
+                transparent: true,
+                opacity: opacity,
+                depthWrite: true,
+            });
+            const torus = new THREE.Mesh(torusGeom, torusMat);
+            torus.rotation.x = inclinationX;
+            torus.rotation.z = inclinationZ;
+            return torus;
+        }
+
+        const ring1 = createOrbitRing(3.0, 0.025, '#88aaff', 0.5, Math.PI * 0.42, 0.15);
+        planetGroup.add(ring1);
+        const ring2 = createOrbitRing(3.4, 0.02, '#cc88ff', 0.4, Math.PI * 0.55, -0.3);
+        planetGroup.add(ring2);
+        const ring3 = createOrbitRing(2.7, 0.022, '#66ccff', 0.45, Math.PI * 0.35, 0.5);
+        planetGroup.add(ring3);
+
+        function createOrbitParticles(radius, count, colorHex, inclinationX, inclinationZ, speedBase) {
+            const particles = [];
+            for (let i = 0; i < count; i++) {
+                const sprite = createGlowSprite(colorHex, 0.6, 0.9);
+                sprite.userData = {
+                    radius: radius,
+                    angle: (Math.PI * 2 / count) * i + Math.random() * 0.3,
+                    speed: speedBase + Math.random() * speedBase * 0.5,
+                    inclinationX: inclinationX,
+                    inclinationZ: inclinationZ,
+                };
+                planetGroup.add(sprite);
+                particles.push(sprite);
+            }
+            return particles;
+        }
+
+        const orbitParticles1 = createOrbitParticles(3.0, 12, '#aaccff', Math.PI * 0.42, 0.15, 0.4);
+        const orbitParticles2 = createOrbitParticles(3.4, 9, '#ddaaff', Math.PI * 0.55, -0.3, 0.55);
+        const orbitParticles3 = createOrbitParticles(2.7, 10, '#88ddff', Math.PI * 0.35, 0.5, 0.48);
+        const allOrbitParticles = [...orbitParticles1, ...orbitParticles2, ...orbitParticles3];
+
+        // ==================== 留言光点系统 ====================
+        let messagePoints = []; // { mesh, data }
+        let messagePointMeshes = [];
+
+        const pointColors = [
+            '#00e5ff', '#ff4081', '#ffd740', '#69f0ae', '#448aff',
+            '#e040fb', '#ff6e40', '#40c4ff', '#b2ff59', '#ff80ab',
+            '#7c4dff', '#00e676', '#ffab40', '#18ffff', '#f48fb1',
+        ];
+
+        function createMessagePointMesh(colorHex) {
+            const group = new THREE.Group();
+            const coreGeom = new THREE.SphereGeometry(0.13, 16, 16);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(colorHex),
+                emissive: new THREE.Color(colorHex),
+                emissiveIntensity: 2.5,
+                roughness: 0.2,
+                metalness: 0.1,
+                depthWrite: true,
+            });
+            const core = new THREE.Mesh(coreGeom, coreMat);
+            group.add(core);
+
+            const outerGeom = new THREE.SphereGeometry(0.22, 16, 16);
+            const outerMat = new THREE.MeshBasicMaterial({
+                color: new THREE.Color(colorHex),
+                transparent: true,
+                opacity: 0.3,
+                depthWrite: false,
+            });
+            const outer = new THREE.Mesh(outerGeom, outerMat);
+            group.add(outer);
+
+            const ringCount = 6;
+            const ringGeom = new THREE.BufferGeometry();
+            const ringPositions = new Float32Array(ringCount * 3);
+            for (let i = 0; i < ringCount; i++) {
+                const angle = (Math.PI * 2 / ringCount) * i;
+                ringPositions[i * 3] = Math.cos(angle) * 0.28;
+                ringPositions[i * 3 + 1] = Math.sin(angle) * 0.28;
+                ringPositions[i * 3 + 2] = 0;
+            }
+            ringGeom.setAttribute('position', new THREE.BufferAttribute(ringPositions, 3));
+            const ringMat = new THREE.PointsMaterial({
+                size: 0.04,
+                color: new THREE.Color(colorHex),
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0.7,
+            });
+            const ringParticles = new THREE.Points(ringGeom, ringMat);
+            ringParticles.rotation.x = Math.random() * Math.PI;
+            ringParticles.rotation.y = Math.random() * Math.PI;
+            group.add(ringParticles);
+            group.userData = { ringParticles, core, outer };
+            return group;
+        }
+
+        function getRandomPointPosition() {
+            const minRadius = planetRadius + 1.2;
+            const maxRadius = planetRadius + 5.5;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            const radius = minRadius + Math.random() * (maxRadius - minRadius);
+            return {
+                x: radius * Math.sin(phi) * Math.cos(theta),
+                y: radius * Math.sin(phi) * Math.sin(theta),
+                z: radius * Math.cos(phi),
+            };
+        }
+
+        function addMessagePoint(data, position = null) {
+            const pos = position || getRandomPointPosition();
+            const mesh = createMessagePointMesh(data.color);
+            mesh.position.set(pos.x, pos.y, pos.z);
+            mesh.userData.messageData = data;
+            mesh.userData.birthTime = performance.now() / 1000;
+            mesh.userData.targetScale = 1;
+            mesh.scale.set(0.01, 0.01, 0.01);
+            scene.add(mesh);
+            messagePoints.push({ mesh, data });
+            messagePointMeshes.push(mesh);
+            return mesh;
+        }
+
+        // ==================== 漂浮微粒 ====================
+        const floatingParticlesData = [];
+        const floatingCount = 180;
+        const floatingGeom = new THREE.BufferGeometry();
+        const floatingPositionsArr = new Float32Array(floatingCount * 3);
+        const floatingColorsArr = new Float32Array(floatingCount * 3);
+        for (let i = 0; i < floatingCount; i++) {
+            const r = planetRadius + 0.5 + Math.random() * 7;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            floatingPositionsArr[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            floatingPositionsArr[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+            floatingPositionsArr[i * 3 + 2] = r * Math.cos(phi);
+            const c = new THREE.Color(pointColors[Math.floor(Math.random() * pointColors.length)]);
+            floatingColorsArr[i * 3] = c.r;
+            floatingColorsArr[i * 3 + 1] = c.g;
+            floatingColorsArr[i * 3 + 2] = c.b;
+            floatingParticlesData.push({
+                baseR: r,
+                theta,
+                phi,
+                speed: 0.05 + Math.random() * 0.35,
+                amplitude: 0.3 + Math.random() * 1.2,
+                offset: Math.random() * Math.PI * 2,
+            });
+        }
+        floatingGeom.setAttribute('position', new THREE.BufferAttribute(floatingPositionsArr, 3));
+        floatingGeom.setAttribute('color', new THREE.BufferAttribute(floatingColorsArr, 3));
+        const floatingMat = new THREE.PointsMaterial({
+            size: 0.04,
+            vertexColors: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.65,
+        });
+        const floatingParticles = new THREE.Points(floatingGeom, floatingMat);
+        scene.add(floatingParticles);
+
+        // ==================== 场景中心粒子喷泉 ====================
+        const fountainCount = 60;
+        const fountainGeom = new THREE.BufferGeometry();
+        const fountainPositionsArr = new Float32Array(fountainCount * 3);
+        const fountainData = [];
+        for (let i = 0; i < fountainCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = planetRadius + Math.random() * 0.2;
+            fountainPositionsArr[i * 3] = Math.cos(angle) * dist;
+            fountainPositionsArr[i * 3 + 1] = (Math.random() - 0.5) * 0.6;
+            fountainPositionsArr[i * 3 + 2] = Math.sin(angle) * dist;
+            fountainData.push({
+                baseX: fountainPositionsArr[i * 3],
+                baseY: fountainPositionsArr[i * 3 + 1],
+                baseZ: fountainPositionsArr[i * 3 + 2],
+                vy: 0.3 + Math.random() * 1.2,
+                life: Math.random(),
+                maxLife: 1.5 + Math.random() * 3,
+            });
+        }
+        fountainGeom.setAttribute('position', new THREE.BufferAttribute(fountainPositionsArr, 3));
+        const fountainMat = new THREE.PointsMaterial({
+            size: 0.05,
+            color: new THREE.Color('#aaccff'),
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.7,
+        });
+        const fountainPoints = new THREE.Points(fountainGeom, fountainMat);
+        planetGroup.add(fountainPoints);
+
+        // ==================== 射线检测 ====================
+        const raycaster = new THREE.Raycaster();
+        raycaster.params.Points.threshold = 0.3;
+        raycaster.params.Line = { threshold: 0.2 };
+
+        let hoveredPoint = null;
+        let isDragging = false;
+        let mouseDownPos = { x: 0, y: 0 };
+        let mouseUpPos = { x: 0, y: 0 };
+        let currentModalData = null; // 当前弹窗对应的数据 { data, mesh }
+
+        function getIntersections(event) {
+            const mouse = new THREE.Vector2();
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            return raycaster.intersectObjects(messagePointMeshes, true);
+        }
+
+        function getTopLevelMessageMesh(intersect) {
+            let obj = intersect.object;
+            while (obj) {
+                if (obj.userData && obj.userData.messageData) return obj;
+                obj = obj.parent;
+            }
+            return null;
+        }
+
+        function updateTooltip(event, messageMesh) {
+            if (!messageMesh) {
+                hoverTooltip.classList.remove('visible');
+                hoveredPoint = null;
+                document.body.style.cursor = 'default';
+                return;
+            }
+            hoveredPoint = messageMesh;
+            document.body.style.cursor = 'pointer';
+            const data = messageMesh.userData.messageData;
+            tooltipText.textContent = data.title;
+            tooltipDot.style.backgroundColor = data.color;
+            tooltipDot.style.color = data.color;
+            tooltipDot.style.boxShadow = `0 0 10px ${data.color}`;
+            hoverTooltip.style.left = event.clientX + 'px';
+            hoverTooltip.style.top = event.clientY + 'px';
+            hoverTooltip.classList.add('visible');
+        }
+
+        function showModal(data, mesh) {
+            currentModalData = { data, mesh };
+            modalNickname.textContent = '💬 ' + data.nickname;
+            modalTime.textContent = '🕐 ' + data.time;
+            modalContent.textContent = data.content;
+            modalOverlay.classList.add('active');
+            controls.autoRotate = false;
+            document.body.style.cursor = 'default';
+            hoverTooltip.classList.remove('visible');
+        }
+
+        function hideModal() {
+            modalOverlay.classList.remove('active');
+            controls.autoRotate = true;
+            currentModalData = null;
+        }
+
+        // 删除留言（通用）
+        async function deleteMessageById(id, meshToRemove) {
+            try {
+                const res = await fetch(`http://127.0.0.1:5000/api/messages/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    // 从场景移除
+                    scene.remove(meshToRemove);
+                    messagePointMeshes = messagePointMeshes.filter(m => m !== meshToRemove);
+                    messagePoints = messagePoints.filter(p => p.mesh !== meshToRemove);
+                    if (currentModalData && currentModalData.mesh === meshToRemove) {
+                        hideModal();
+                    }
+                } else {
+                    alert('删除失败');
+                }
+            } catch (e) {
+                console.error('删除错误', e);
+            }
+        }
+
+        // ==================== 事件监听 ====================
+        window.addEventListener('pointerdown', (e) => {
+            mouseDownPos = { x: e.clientX, y: e.clientY };
+            isDragging = false;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (mouseDownPos.x !== 0 && mouseDownPos.y !== 0) {
+                const dx = e.clientX - mouseDownPos.x;
+                const dy = e.clientY - mouseDownPos.y;
+                if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+                    isDragging = true;
+                }
+            }
+            if (!modalOverlay.classList.contains('active') && !isDragging) {
+                const intersects = getIntersections(e);
+                if (intersects.length > 0) {
+                    const msgMesh = getTopLevelMessageMesh(intersects[0]);
+                    if (msgMesh && msgMesh !== hoveredPoint) {
+                        updateTooltip(e, msgMesh);
+                    } else if (!msgMesh && hoveredPoint) {
+                        updateTooltip(e, null);
+                    }
+                } else if (hoveredPoint) {
+                    updateTooltip(e, null);
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            mouseUpPos = { x: e.clientX, y: e.clientY };
+            const dx = mouseUpPos.x - mouseDownPos.x;
+            const dy = mouseUpPos.y - mouseDownPos.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < 3 && !isDragging && !modalOverlay.classList.contains('active')) {
+                const intersects = getIntersections(e);
+                if (intersects.length > 0) {
+                    const msgMesh = getTopLevelMessageMesh(intersects[0]);
+                    if (msgMesh && msgMesh.userData.messageData) {
+                        showModal(msgMesh.userData.messageData, msgMesh);
+                        if (msgMesh.userData.core) {
+                            const origIntensity = msgMesh.userData.core.material.emissiveIntensity;
+                            msgMesh.userData.core.material.emissiveIntensity = 6;
+                            setTimeout(() => {
+                                if (msgMesh.userData.core && msgMesh.userData.core.material) {
+                                    msgMesh.userData.core.material.emissiveIntensity = origIntensity;
+                                }
+                            }, 250);
+                        }
+                    }
+                }
+            }
+            mouseDownPos = { x: 0, y: 0 };
+        });
+
+        modalClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideModal();
+        });
+
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) hideModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modalOverlay.classList.contains('active')) hideModal();
+        });
+
+        // 弹窗中的删除按钮
+        modalDeleteBtn.addEventListener('click', () => {
+            if (currentModalData) {
+                deleteMessageById(currentModalData.data.id, currentModalData.mesh);
+            }
+        });
+
+        // 发布按钮
+        publishBtn.addEventListener('click', publishMessage);
+
+        // 窗口大小调整
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // ==================== API 交互函数 ====================
+        async function loadMessages() {
+            try {
+                const response = await fetch('http://127.0.0.1:5000/api/messages');
+                const messages = await response.json();
+                messages.forEach(msg => {
+                    const title = msg.content.length > 20 ? msg.content.substring(0, 20) + '...' : msg.content;
+                    const color = pointColors[Math.floor(Math.random() * pointColors.length)];
+                    const time = new Date(msg.created_at).toLocaleString('zh-CN', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit'
+                    });
+                    const msgData = {
+                        id: msg.id.toString(),
+                        nickname: msg.nickname,
+                        content: msg.content,
+                        time: time,
+                        title: title,
+                        color: color,
+                    };
+                    addMessagePoint(msgData);
+                });
+                console.log(`📡 已加载 ${messages.length} 条留言`);
+            } catch (error) {
+                console.error('加载留言失败:', error);
+            }
+        }
+
+        async function publishMessage() {
+            const nickname = nicknameInput.value.trim();
+            const content = contentInput.value.trim();
+            if (!nickname) {
+                nicknameInput.focus();
+                nicknameInput.style.borderColor = 'rgba(255,100,100,0.7)';
+                setTimeout(() => { nicknameInput.style.borderColor = ''; }, 1200);
+                return;
+            }
+            if (!content) {
+                contentInput.focus();
+                contentInput.style.borderColor = 'rgba(255,100,100,0.7)';
+                setTimeout(() => { contentInput.style.borderColor = ''; }, 1200);
+                return;
+            }
+            try {
+                const response = await fetch('http://127.0.0.1:5000/api/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nickname, content })
+                });
+                if (!response.ok) {
+                    const err = await response.json();
+                    alert(err.error || '发布失败');
+                    return;
+                }
+                const msg = await response.json();
+                const title = msg.content.length > 20 ? msg.content.substring(0, 20) + '...' : msg.content;
+                const color = pointColors[Math.floor(Math.random() * pointColors.length)];
+                const time = new Date(msg.created_at).toLocaleString('zh-CN', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit'
+                });
+                const msgData = {
+                    id: msg.id.toString(),
+                    nickname: msg.nickname,
+                    content: msg.content,
+                    time: time,
+                    title: title,
+                    color: color,
+                };
+                const newMesh = addMessagePoint(msgData);
+                const camDir = new THREE.Vector3();
+                camera.getWorldDirection(camDir);
+                const spawnPos = camera.position.clone().add(camDir.multiplyScalar(6.5));
+                spawnPos.y += 1.5;
+                spawnPos.x += (Math.random() - 0.5) * 3;
+                spawnPos.z += (Math.random() - 0.5) * 2;
+                newMesh.position.copy(spawnPos);
+                newMesh.userData.birthTime = performance.now() / 1000;
+                nicknameInput.value = '';
+                contentInput.value = '';
+                publishBtn.textContent = '✓ 已发射！';
+                setTimeout(() => { publishBtn.textContent = '✦ 发射到星空'; }, 1500);
+                hintText.style.opacity = '0';
+                setTimeout(() => { hintText.style.opacity = '1'; }, 3000);
+            } catch (error) {
+                console.error('发布失败:', error);
+                alert('发布失败，请检查后端服务是否启动。');
+            }
+        }
+
+        // ---------- 左侧列表面板 ----------
+        async function loadMessageList() {
+            try {
+                const res = await fetch('http://127.0.0.1:5000/api/messages');
+                const msgs = await res.json();
+                listContainer.innerHTML = msgs.map(m => `
+                    <div class="list-card" id="list-${m.id}">
+                        <span class="card-delete" data-id="${m.id}">🗑</span>
+                        <div class="lc-nick">💬 ${m.nickname}</div>
+                        <div class="lc-time">🕐 ${new Date(m.created_at).toLocaleString('zh-CN')}</div>
+                        <div class="lc-content">${m.content}</div>
+                    </div>
+                `).join('');
+                document.querySelectorAll('.card-delete').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const id = e.target.dataset.id;
+                        if (confirm('确定删除该留言？')) {
+                            await fetch(`http://127.0.0.1:5000/api/messages/${id}`, { method: 'DELETE' });
+                            const point = messagePoints.find(p => p.data.id == id);
+                            if (point) {
+                                scene.remove(point.mesh);
+                                messagePoints = messagePoints.filter(p => p.data.id != id);
+                                messagePointMeshes = messagePointMeshes.filter(m => m !== point.mesh);
+                            }
+                            loadMessageList();
+                        }
+                    });
+                });
+            } catch (e) {
+                listContainer.innerHTML = '<div style="color:#888">加载失败，请确认后端已启动</div>';
+            }
+        }
+
+        listToggleBtn.addEventListener('click', () => {
+            messageListPanel.classList.add('open');
+            loadMessageList();
+        });
+        closeListBtn.addEventListener('click', () => messageListPanel.classList.remove('open'));
+
+        // ==================== 动画循环 ====================
+        const clock = new THREE.Clock();
+        function animate(timestamp) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const elapsed = timestamp / 1000;
+            controls.update();
+
+            planetGroup.rotation.y += dt * 0.08;
+            planetGroup.rotation.x += dt * 0.02;
+            wireframeMesh.rotation.y += dt * 0.12;
+            wireframeMesh.rotation.x += dt * 0.06;
+
+            const glowPulse = 1 + Math.sin(elapsed * 0.7) * 0.12 + Math.sin(elapsed * 1.3) * 0.08;
+            glowSprite1.scale.set(14 * glowPulse, 14 * glowPulse, 1);
+            glowSprite2.scale.set(10 * (1 + Math.sin(elapsed * 1.1 + 1) * 0.1), 10 * (1 + Math.sin(elapsed * 1.1 + 1) * 0.1), 1);
+
+            allOrbitParticles.forEach(sprite => {
+                const ud = sprite.userData;
+                ud.angle += ud.speed * dt;
+                const r = ud.radius;
+                const x = r * Math.cos(ud.angle);
+                const y = 0;
+                const z = r * Math.sin(ud.angle);
+                const cosX = Math.cos(ud.inclinationX), sinX = Math.sin(ud.inclinationX);
+                const cosZ = Math.cos(ud.inclinationZ), sinZ = Math.sin(ud.inclinationZ);
+                const y1 = y * cosX - z * sinX;
+                const z1 = y * sinX + z * cosX;
+                const x2 = x * cosZ - y1 * sinZ;
+                const y2 = x * sinZ + y1 * cosZ;
+                sprite.position.set(x2, y2, z1);
+            });
+
+            messagePoints.forEach(({ mesh }) => {
+                if (mesh.userData.birthTime && mesh.userData.targetScale === 1) {
+                    const age = elapsed - mesh.userData.birthTime;
+                    if (age < 1.5) {
+                        const t = Math.min(age / 1.2, 1);
+                        const c1 = 1.70158, c3 = c1 + 1;
+                        const val = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+                        mesh.scale.setScalar(Math.max(0.01, val));
+                    } else {
+                        mesh.scale.setScalar(1);
+                        mesh.userData.targetScale = 2;
+                    }
+                }
+                const floatOffset = Math.sin(elapsed * 1.5 + mesh.position.x * 0.7) * 0.12;
+                if (mesh.userData.targetScale === 2 && mesh.userData._baseY === undefined) {
+                    mesh.userData._baseY = mesh.position.y;
+                }
+                if (mesh.userData._baseY !== undefined) {
+                    mesh.position.y = mesh.userData._baseY + floatOffset;
+                }
+                if (mesh.userData.ringParticles) {
+                    mesh.userData.ringParticles.rotation.z += dt * 1.8;
+                    mesh.userData.ringParticles.rotation.x += dt * 1.2;
+                }
+                if (mesh.userData.outer) {
+                    const p = 1 + Math.sin(elapsed * 3 + mesh.position.x * 2) * 0.25;
+                    mesh.userData.outer.scale.setScalar(p);
+                    mesh.userData.outer.material.opacity = 0.2 + Math.sin(elapsed * 3 + mesh.position.x * 2) * 0.12;
+                }
+            });
+
+            if (hoveredPoint && hoveredPoint.userData.core && hoveredPoint.userData.outer) {
+                hoveredPoint.userData.core.material.emissiveIntensity = 3.8;
+                hoveredPoint.userData.outer.material.opacity = 0.55;
+                hoveredPoint.userData.outer.scale.setScalar(1.5);
+            }
+
+            const fpArr = floatingParticles.geometry.attributes.position.array;
+            for (let i = 0; i < floatingCount; i++) {
+                const fd = floatingParticlesData[i];
+                const r = fd.baseR + Math.sin(elapsed * fd.speed + fd.offset) * fd.amplitude;
+                const theta = fd.theta + elapsed * 0.12;
+                fpArr[i * 3] = r * Math.sin(fd.phi) * Math.cos(theta);
+                fpArr[i * 3 + 1] = r * Math.sin(fd.phi) * Math.sin(theta);
+                fpArr[i * 3 + 2] = r * Math.cos(fd.phi);
+            }
+            floatingParticles.geometry.attributes.position.needsUpdate = true;
+
+            const fntArr = fountainPoints.geometry.attributes.position.array;
+            for (let i = 0; i < fountainCount; i++) {
+                const fd = fountainData[i];
+                fd.life += dt;
+                if (fd.life > fd.maxLife) {
+                    fd.life = 0;
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = planetRadius + Math.random() * 0.2;
+                    fd.baseX = Math.cos(angle) * dist;
+                    fd.baseY = (Math.random() - 0.5) * 0.5;
+                    fd.baseZ = Math.sin(angle) * dist;
+                    fd.vy = 0.3 + Math.random() * 1.2;
+                    fd.maxLife = 1.5 + Math.random() * 3;
+                }
+                const progress = fd.life / fd.maxLife;
+                fntArr[i * 3] = fd.baseX + Math.sin(progress * Math.PI * 3) * 0.3;
+                fntArr[i * 3 + 1] = fd.baseY + fd.vy * fd.life;
+                fntArr[i * 3 + 2] = fd.baseZ + Math.cos(progress * Math.PI * 3) * 0.3;
+            }
+            fountainPoints.geometry.attributes.position.needsUpdate = true;
+            fountainPoints.material.opacity = 0.45 + Math.sin(elapsed * 0.8) * 0.2;
+
+            stars.rotation.y += dt * 0.015;
+            stars.rotation.x += dt * 0.006;
+
+            renderer.render(scene, camera);
+
+            if (hoveredPoint && hoveredPoint.userData.core && hoveredPoint.userData.outer) {
+                const hp = hoveredPoint;
+                requestAnimationFrame(() => {
+                    if (hoveredPoint === hp) return;
+                    if (hp && hp.userData.core && hp.userData.core.material) {
+                        hp.userData.core.material.emissiveIntensity = 2.5;
+                    }
+                    if (hp && hp.userData.outer && hp.userData.outer.material) {
+                        hp.userData.outer.material.opacity = 0.3;
+                        hp.userData.outer.scale.setScalar(1);
+                    }
+                });
+            }
+        }
+
+        // ==================== 启动 ====================
+        (async function init() {
+            await loadMessages();
+            requestAnimationFrame(animate);
+            console.log('🌌 校园星空留言板已就绪');
+            console.log('  🖱 拖拽旋转 | 滚轮缩放 | 悬停光点 | 点击阅读');
+            console.log('  ✦ 右侧面板发布新留言');
+            console.log('  📡 当前留言数:', messagePoints.length);
+        })();
+    </script>
+</body>
+</html>

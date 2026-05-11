@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>空间坐标系探索器 - 无限延长的坐标轴与完整刻度</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Microsoft YaHei', 'Segoe UI', 'PingFang SC', 'Roboto', sans-serif;
+        }
+        
+        /* 交互控制区 - 左侧浮动面板 */
+        .controls-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(30, 30, 40, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 18px 24px;
+            color: #f0f0f0;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 10;
+            font-size: 14px;
+            min-width: 220px;
+            pointer-events: auto;
+            font-weight: 500;
+        }
+        
+        .controls-panel h3 {
+            margin: 0 0 12px 0;
+            font-size: 18px;
+            text-align: center;
+            letter-spacing: 1px;
+            color: #ffaa44;
+        }
+        
+        .input-group {
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .input-group label {
+            width: 70px;
+            font-weight: bold;
+            color: #ddd;
+        }
+        
+        .input-group input {
+            width: 110px;
+            padding: 6px 8px;
+            border-radius: 6px;
+            border: none;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            font-size: 14px;
+            text-align: center;
+            outline: none;
+            border: 1px solid #888;
+            transition: 0.2s;
+        }
+        
+        .input-group input:focus {
+            border-color: #ffaa44;
+            box-shadow: 0 0 5px rgba(255,170,68,0.5);
+        }
+        
+        button {
+            width: 100%;
+            padding: 8px 0;
+            margin-top: 8px;
+            background: #3a6ea5;
+            border: none;
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.2s;
+            letter-spacing: 1px;
+        }
+        
+        button:hover {
+            background: #2c5a8c;
+            transform: scale(0.98);
+        }
+        
+        .reset-btn {
+            background: #8b5a2b;
+            margin-top: 12px;
+        }
+        
+        .reset-btn:hover {
+            background: #6e451f;
+        }
+        
+        .note {
+            font-size: 11px;
+            text-align: center;
+            margin-top: 15px;
+            color: #ccc;
+            border-top: 1px solid #555;
+            padding-top: 10px;
+        }
+        
+        @media (max-width: 600px) {
+            .controls-panel { padding: 12px 16px; min-width: 180px; }
+            .input-group label { width: 60px; }
+            .input-group input { width: 90px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="controls-panel">
+        <h3>📐 空间坐标系探索器</h3>
+        <div class="input-group">
+            <label>X 坐标：</label>
+            <input type="number" id="posX" value="2.5" step="0.5">
+        </div>
+        <div class="input-group">
+            <label>Y 坐标：</label>
+            <input type="number" id="posY" value="1.8" step="0.5">
+        </div>
+        <div class="input-group">
+            <label>Z 坐标：</label>
+            <input type="number" id="posZ" value="2.0" step="0.5">
+        </div>
+        <button id="placeBtn">✨ 放置坐标点</button>
+        <button id="resetViewBtn" class="reset-btn">🎥 视角归位</button>
+        <div class="note">🖱️ 鼠标拖拽旋转 | 滚动缩放<br>📏 坐标轴延伸至 ±30，刻度每单位一个 | 完整虚线长方体</div>
+    </div>
+
+    <!-- 引入Three.js核心库以及扩展组件 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // ---------- 初始化场景、相机、渲染器 (浅色背景) ----------
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf0f4fa); // 柔和的浅灰蓝背景
+        scene.fog = null;
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(15, 12, 18); // 初始相机位置拉远一点，展现更多刻度
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2渲染文字
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // 轨道控制
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.zoomSpeed = 1.2;
+        controls.rotateSpeed = 1.0;
+        controls.enableZoom = true;
+        controls.target.set(0, 0, 0);
+
+        // ---------- 灯光系统 (适应浅色背景) ----------
+        const ambientLight = new THREE.AmbientLight(0x8c9eb2, 0.65);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(3, 5, 2);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+        const backLight = new THREE.DirectionalLight(0xaaccff, 0.5);
+        backLight.position.set(-2, 1, -3);
+        scene.add(backLight);
+        const fillLight = new THREE.PointLight(0xccaa88, 0.4);
+        fillLight.position.set(1, 2, 1);
+        scene.add(fillLight);
+        
+        // 极简参考网格 (半透明，增强空间感，范围扩大到±30)
+        const gridHelper = new THREE.GridHelper(60, 30, 0x99aacc, 0xccddee);
+        gridHelper.position.y = -0.01;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.2;
+        scene.add(gridHelper);
+        
+        // ========== 1. 构建空间直角坐标系 (X红, Y绿, Z蓝) 无限延长至 ±30 ==========
+        const AXIS_LEN = 30; // 轴线长度（正向和负向各30，总长60）
+        
+        function createAxisLine(startVec, endVec, color) {
+            const points = [startVec, endVec];
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({ color: color, linewidth: 2 });
+            return new THREE.Line(geometry, material);
+        }
+        
+        // 轴线 (范围 -AXIS_LEN 到 AXIS_LEN)
+        const xAxisLine = createAxisLine(new THREE.Vector3(-AXIS_LEN, 0, 0), new THREE.Vector3(AXIS_LEN, 0, 0), 0xdd3333);
+        const yAxisLine = createAxisLine(new THREE.Vector3(0, -AXIS_LEN, 0), new THREE.Vector3(0, AXIS_LEN, 0), 0x33cc33);
+        const zAxisLine = createAxisLine(new THREE.Vector3(0, 0, -AXIS_LEN), new THREE.Vector3(0, 0, AXIS_LEN), 0x3388ff);
+        scene.add(xAxisLine);
+        scene.add(yAxisLine);
+        scene.add(zAxisLine);
+        
+        // 添加箭头锥体 (正方向末端)
+        function addArrowCone(directionVec, origin, color, size = 0.35) {
+            const coneGeo = new THREE.ConeGeometry(size, size * 1.3, 12);
+            const material = new THREE.MeshStandardMaterial({ color: color, emissive: color, emissiveIntensity: 0.2 });
+            const cone = new THREE.Mesh(coneGeo, material);
+            const tipPos = origin.clone().add(directionVec.clone().multiplyScalar(0.8));
+            cone.position.copy(tipPos);
+            const quaternion = new THREE.Quaternion().setFromUnitVectors(
+                new THREE.Vector3(0, 1, 0),
+                directionVec
+            );
+            cone.quaternion.copy(quaternion);
+            scene.add(cone);
+        }
+        
+        addArrowCone(new THREE.Vector3(1, 0, 0), new THREE.Vector3(AXIS_LEN, 0, 0), 0xdd5555, 0.32);
+        addArrowCone(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, AXIS_LEN, 0), 0x55dd55, 0.32);
+        addArrowCone(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, AXIS_LEN), 0x5588ff, 0.32);
+        
+        // 轴线末端文字 (+X, +Y, +Z)
+        function makeAxisLabel(text, position, colorHex) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = colorHex;
+            div.style.fontSize = '22px';
+            div.style.fontWeight = 'bold';
+            div.style.textShadow = '0px 0px 2px white';
+            div.style.background = 'rgba(255,255,240,0.9)';
+            div.style.padding = '2px 10px';
+            div.style.borderRadius = '28px';
+            div.style.border = `1.5px solid ${colorHex}`;
+            div.style.fontFamily = 'monospace';
+            div.style.backdropFilter = 'blur(4px)';
+            const label = new CSS2DObject(div);
+            label.position.copy(position);
+            return label;
+        }
+        
+        const labelX = makeAxisLabel('+X', new THREE.Vector3(AXIS_LEN + 1.2, 0, 0), '#cc4444');
+        const labelY = makeAxisLabel('+Y', new THREE.Vector3(0, AXIS_LEN + 1.2, 0), '#44aa44');
+        const labelZ = makeAxisLabel('+Z', new THREE.Vector3(0, 0, AXIS_LEN + 1.2), '#4488ff');
+        scene.add(labelX);
+        scene.add(labelY);
+        scene.add(labelZ);
+        
+        // ========== 2. 刻度标记和数字标签 (每1个单位一个，范围 -AXIS_LEN 到 AXIS_LEN，跳过0) ==========
+        const tickMaterial = new THREE.MeshStandardMaterial({ color: 0x334455, emissive: 0x112233, roughness: 0.3, metalness: 0.2 });
+        const tickRadius = 0.08;
+        
+        // 存储刻度数字标签的CSS2D对象，便于后续管理（本例一次性生成，无需动态更新）
+        for (let i = -AXIS_LEN; i <= AXIS_LEN; i++) {
+            if (i === 0) continue; // 原点单独处理
+            
+            // X轴刻度小球
+            const tickX = new THREE.Mesh(new THREE.SphereGeometry(tickRadius, 12, 12), tickMaterial);
+            tickX.position.set(i, 0, 0);
+            scene.add(tickX);
+            // Y轴刻度小球
+            const tickY = new THREE.Mesh(new THREE.SphereGeometry(tickRadius, 12, 12), tickMaterial);
+            tickY.position.set(0, i, 0);
+            scene.add(tickY);
+            // Z轴刻度小球
+            const tickZ = new THREE.Mesh(new THREE.SphereGeometry(tickRadius, 12, 12), tickMaterial);
+            tickZ.position.set(0, 0, i);
+            scene.add(tickZ);
+        }
+        
+        // 原点标记 (稍微醒目)
+        const originSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(0.15, 24, 24),
+            new THREE.MeshStandardMaterial({ color: 0x2266aa, emissive: 0x4488cc, emissiveIntensity: 0.3 })
+        );
+        scene.add(originSphere);
+        
+        // 刻度数字标签 (每间隔1个单位显示，避免过于拥挤，但为了清晰，从 -30 到 30 全部显示，通过偏移避免重叠)
+        // 使用CSS2DRenderer，字体稍小，背景半透
+        function addTickNumberLabel(value, offsetVec) {
+            const div = document.createElement('div');
+            div.textContent = value;
+            div.style.color = '#1e2a36';
+            div.style.fontSize = '11px';
+            div.style.fontWeight = 'bold';
+            div.style.background = 'rgba(255,255,245,0.85)';
+            div.style.padding = '0px 4px';
+            div.style.borderRadius = '12px';
+            div.style.fontFamily = 'monospace';
+            div.style.border = '1px solid #99aacc';
+            div.style.backdropFilter = 'blur(2px)';
+            div.style.pointerEvents = 'none';
+            const label = new CSS2DObject(div);
+            label.position.copy(offsetVec);
+            scene.add(label);
+        }
+        
+        // 为每个轴生成数字标签，偏移位置避免与轴线重叠
+        for (let i = -AXIS_LEN; i <= AXIS_LEN; i++) {
+            if (i === 0) continue;
+            // X轴标签：位于 (i, -0.4, -0.4)
+            addTickNumberLabel(i, new THREE.Vector3(i, -0.45, -0.45));
+            // Y轴标签：位于 (0.45, i, 0.45)
+            addTickNumberLabel(i, new THREE.Vector3(0.45, i, 0.45));
+            // Z轴标签：位于 (-0.45, -0.45, i)
+            addTickNumberLabel(i, new THREE.Vector3(-0.45, -0.45, i));
+        }
+        
+        // 原点标签
+        const originLabelDiv = document.createElement('div');
+        originLabelDiv.textContent = '0';
+        originLabelDiv.style.color = '#1e2a36';
+        originLabelDiv.style.fontSize = '14px';
+        originLabelDiv.style.fontWeight = 'bold';
+        originLabelDiv.style.background = 'rgba(255,255,245,0.95)';
+        originLabelDiv.style.padding = '0px 6px';
+        originLabelDiv.style.borderRadius = '16px';
+        originLabelDiv.style.border = '1px solid #6699cc';
+        const originLabel = new CSS2DObject(originLabelDiv);
+        originLabel.position.set(0, -0.4, 0.4);
+        scene.add(originLabel);
+        
+        // ========== 3. 动态元素: 坐标点、平面投影点、完整虚线长方体 ==========
+        let currentPointGroup = null;
+        
+        // 辅助函数: 创建虚线线段 (使用 LineDashedMaterial)
+        function createDashedLine(start, end, color, dashSize = 0.12, gapSize = 0.08) {
+            if (start.distanceTo(end) < 0.001) return null;
+            const points = [start.clone(), end.clone()];
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineDashedMaterial({ color: color, dashSize: dashSize, gapSize: gapSize, linewidth: 1 });
+            const line = new THREE.Line(geometry, material);
+            line.computeLineDistances();
+            return line;
+        }
+        
+        // 放置坐标点
+        function placePoint(x, y, z) {
+            if (currentPointGroup) {
+                scene.remove(currentPointGroup);
+                if (currentPointGroup.children) {
+                    currentPointGroup.children.forEach(child => {
+                        if (child.isMesh) {
+                            if (child.material) child.material.dispose();
+                            if (child.geometry) child.geometry.dispose();
+                        }
+                        if (child.isLine) {
+                            if (child.geometry) child.geometry.dispose();
+                            if (child.material) child.material.dispose();
+                        }
+                    });
+                }
+            }
+            
+            currentPointGroup = new THREE.Group();
+            
+            // ---- 坐标点：半透明金色球体 + 中心高亮小点 ----
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: 0xffaa55,
+                emissive: 0x442200,
+                emissiveIntensity: 0.12,
+                metalness: 0.7,
+                roughness: 0.25,
+                transparent: true,
+                opacity: 0.55
+            });
+            const sphereGeo = new THREE.SphereGeometry(0.24, 48, 48);
+            const transparentSphere = new THREE.Mesh(sphereGeo, glassMat);
+            transparentSphere.position.set(x, y, z);
+            transparentSphere.castShadow = true;
+            currentPointGroup.add(transparentSphere);
+            
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: 0xff6600,
+                emissive: 0xff4411,
+                emissiveIntensity: 0.6,
+                metalness: 0.2
+            });
+            const corePoint = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 20), coreMat);
+            corePoint.position.set(x, y, z);
+            currentPointGroup.add(corePoint);
+            
+            // 微光晕
+            const glowMat = new THREE.MeshBasicMaterial({ color: 0xffaa66, transparent: true, opacity: 0.2 });
+            const glowRing = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 20), glowMat);
+            glowRing.position.set(x, y, z);
+            currentPointGroup.add(glowRing);
+            
+            // ---- 三个平面投影点 (XY, XZ, YZ) 用青蓝色小球 ----
+            const projPointMat = new THREE.MeshStandardMaterial({ color: 0x33ccaa, emissive: 0x116655, emissiveIntensity: 0.3 });
+            // XY平面投影点 (x, y, 0)
+            const xyProj = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), projPointMat);
+            xyProj.position.set(x, y, 0);
+            currentPointGroup.add(xyProj);
+            // XZ平面投影点 (x, 0, z)
+            const xzProj = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), projPointMat);
+            xzProj.position.set(x, 0, z);
+            currentPointGroup.add(xzProj);
+            // YZ平面投影点 (0, y, z)
+            const yzProj = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), projPointMat);
+            yzProj.position.set(0, y, z);
+            currentPointGroup.add(yzProj);
+            
+            // ---- 完整虚线长方体: 9条棱 (排除原点出发的三条) ----
+            const A = new THREE.Vector3(x, 0, 0);
+            const B = new THREE.Vector3(0, y, 0);
+            const C = new THREE.Vector3(0, 0, z);
+            const D = new THREE.Vector3(x, y, 0);
+            const E = new THREE.Vector3(x, 0, z);
+            const F = new THREE.Vector3(0, y, z);
+            const P = new THREE.Vector3(x, y, z);
+            
+            const dashColor = 0xff8844; // 醒目的橙红色
+            
+            // 底面矩形 (z=0) 不在坐标轴上的边: A-D, D-B
+            const lineAD = createDashedLine(A, D, dashColor);
+            if (lineAD) currentPointGroup.add(lineAD);
+            const lineDB = createDashedLine(D, B, dashColor);
+            if (lineDB) currentPointGroup.add(lineDB);
+            
+            // 顶面矩形 (z=z平面) 四条边: C-E, E-P, P-F, F-C
+            const lineCE = createDashedLine(C, E, dashColor);
+            if (lineCE) currentPointGroup.add(lineCE);
+            const lineEP = createDashedLine(E, P, dashColor);
+            if (lineEP) currentPointGroup.add(lineEP);
+            const linePF = createDashedLine(P, F, dashColor);
+            if (linePF) currentPointGroup.add(linePF);
+            const lineFC = createDashedLine(F, C, dashColor);
+            if (lineFC) currentPointGroup.add(lineFC);
+            
+            // 垂直棱: A-E, D-P, B-F
+            const lineAE = createDashedLine(A, E, dashColor);
+            if (lineAE) currentPointGroup.add(lineAE);
+            const lineDP = createDashedLine(D, P, dashColor);
+            if (lineDP) currentPointGroup.add(lineDP);
+            const lineBF = createDashedLine(B, F, dashColor);
+            if (lineBF) currentPointGroup.add(lineBF);
+            
+            scene.add(currentPointGroup);
+        }
+        
+        // 初始示例点 (2.5, 1.8, 2.0)
+        setTimeout(() => {
+            placePoint(2.5, 1.8, 2.0);
+            document.getElementById('posX').value = 2.5;
+            document.getElementById('posY').value = 1.8;
+            document.getElementById('posZ').value = 2.0;
+        }, 300);
+        
+        // 绑定UI事件
+        const placeBtn = document.getElementById('placeBtn');
+        const resetViewBtn = document.getElementById('resetViewBtn');
+        const inputX = document.getElementById('posX');
+        const inputY = document.getElementById('posY');
+        const inputZ = document.getElementById('posZ');
+        
+        placeBtn.addEventListener('click', () => {
+            const x = parseFloat(inputX.value);
+            const y = parseFloat(inputY.value);
+            const z = parseFloat(inputZ.value);
+            if (isNaN(x) || isNaN(y) || isNaN(z)) {
+                console.warn('请输入有效的数字坐标');
+                return;
+            }
+            placePoint(x, y, z);
+        });
+        
+        resetViewBtn.addEventListener('click', () => {
+            camera.position.set(15, 12, 18);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        });
+        
+        // 回车快捷放置
+        [inputX, inputY, inputZ].forEach(inp => {
+            inp.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') placeBtn.click();
+            });
+        });
+        
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+        
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        console.log('空间坐标系探索器已启动 | 坐标轴延伸至 ±30，每单位刻度 | 完整虚线长方体');
+    </script>
+</body>
+</html>

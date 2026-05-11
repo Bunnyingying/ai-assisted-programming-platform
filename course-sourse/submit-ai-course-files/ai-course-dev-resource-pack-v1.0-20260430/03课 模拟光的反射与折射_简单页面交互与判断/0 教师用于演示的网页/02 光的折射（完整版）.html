@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <title>✨光的折射小实验（斯涅尔定律）</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e6f7ff 100%);
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .title {
+      text-align: center;
+      color: #0284c7;
+      margin: 10px 0 24px;
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .card {
+      max-width: 920px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      padding: 30px;
+    }
+
+    .canvas-box {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 30px;
+      position: relative;
+    }
+
+    #canvas {
+      border-radius: 16px;
+      background: #fafbfc;
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.05);
+    }
+
+    .control-group {
+      margin: 20px 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .control-group label {
+      width: 160px;
+      font-weight: 600;
+      color: #334155;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 200px;
+      height: 10px;
+      border-radius: 6px;
+      background: #dbeafe;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #0ea5e9;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      transition: all 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #0284c7;
+      transform: scale(1.1);
+    }
+
+    .num-input {
+      width: 100px;
+      padding: 6px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .num-input.error {
+      border-color: #ef4444;
+      background-color: #fef2f2;
+      color: #dc2626;
+    }
+
+    .val {
+      min-width: 75px;
+      text-align: right;
+      font-weight: 600;
+      color: #0284c7;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    select {
+      padding: 6px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 16px;
+      outline: none;
+      min-width: 280px;
+      max-width: 350px;
+    }
+
+    .info-box {
+      background: #f0f9ff;
+      border-radius: 16px;
+      padding: 22px;
+      margin-top: 24px;
+      line-height: 1.8;
+      border-left: 4px solid #0ea5e9;
+    }
+
+    .info-box h3 {
+      color: #0c4a6e;
+      margin-bottom: 12px;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .info-box p {
+      margin: 8px 0;
+      color: #1e293b;
+      font-size: 15px;
+    }
+
+    .formula {
+      font-size: 18px;
+      color: #dc2626;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    #tip {
+      font-weight: 600;
+      font-size: 16px;
+      margin-top: 8px;
+    }
+
+    .error-text {
+      color: #dc2626 !important;
+    }
+
+    .high-note {
+      font-size: 14px;
+      color: #9333ea;
+      margin-top: 4px;
+      font-style: italic;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="card">
+    <h1 class="title">✨光的折射小实验✨</h1>
+    <div class="canvas-box">
+      <canvas id="canvas" width="800" height="420"></canvas>
+    </div>
+
+    <div class="control-group">
+      <label>🌞 入射角 i：</label>
+      <input type="range" id="angle" min="0" max="90" value="30" step="1">
+      <input type="number" id="angleInput" min="0" max="90" value="30" class="num-input">
+      <span class="val" id="angle_val">30°</span>
+    </div>
+
+    <div class="control-group">
+      <label>🧪 介质选择：</label>
+      <select id="mediumSelect">
+        <!-- 气体类 -->
+        <optgroup label="🔵 气体">
+          <option value="1.0000">真空</option>
+          <option value="1.0001">氢气</option>
+          <option value="1.0003">空气（标准）</option>
+          <option value="1.0005">二氧化碳（标准）</option>
+        </optgroup>
+        <!-- 液体类 -->
+        <optgroup label="🟡 液体">
+          <option value="1.309">冰（0℃）</option>
+          <option value="1.329">甲醇</option>
+          <option value="1.333">水（20℃）</option>
+          <option value="1.359">丙酮</option>
+          <option value="1.361">酒精（乙醇）</option>
+          <option value="1.380">糖水（30%浓度）</option>
+          <option value="1.468">橄榄油</option>
+          <option value="1.472">松节油</option>
+          <option value="1.473">甘油</option>
+          <option value="1.501">苯</option>
+        </optgroup>
+        <!-- 固体类（可见光） -->
+        <optgroup label="🟢 固体（可见光透明）">
+          <option value="1.458">熔融石英（无定形）</option>
+          <option value="1.470">玻璃（高硼硅）</option>
+          <option value="1.490">塑料（亚克力/PMMA）</option>
+          <option value="1.500" selected>玻璃（普通）</option>
+          <option value="1.540">玻璃（水晶）</option>
+          <option value="1.544">石英（晶体）</option>
+          <option value="1.586">塑料（聚碳酸酯/PC）</option>
+          <option value="1.765">红宝石</option>
+          <option value="1.768">蓝宝石（刚玉）</option>
+          <option value="2.410">钛酸锶（可见光）</option>
+          <option value="2.417">金刚石（可见光，天然最高）</option>
+        </optgroup>
+        <!-- 红外高折射率材料（标注波段） -->
+        <optgroup label="🟣 红外高折射率（可见光不透明）">
+          <option value="2.400">硒化锌（ZnSe，红外）</option>
+          <option value="3.900">硫化铅（PbS，红外）</option>
+          <option value="4.000">锗（Ge，红外）</option>
+          <option value="4.900">碲（Te，红外，单质最高）</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>🔬 介质折射率 n₂：</label>
+      <input type="range" id="n2" min="1.0" max="5.0" value="1.5" step="0.001">
+      <input type="number" id="n2Input" min="1.0" max="5.0" value="1.5" step="0.001" class="num-input">
+      <span class="val" id="n2_val">1.500</span>
+    </div>
+
+    <div class="info-box">
+      <h3>📊 实验数据 <span id="tip" style="color:#047857">光线正常折射～</span>
+      </h3>
+      <p>介质1（空气）n₁ = <span id="n1">1.0003</span></p>
+      <p>折射角 r = <span id="r">19.47°</span></p>
+      <p class="formula">n₁·sin(i) = n₂·sin(r)</p>
+      <p class="high-note">💡 提示：金刚石（2.417）是可见光波段天然透明材料中折射率最高的；碲（4.9）仅在红外波段有高折射率，可见光下不透明</p>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const angleIn = document.getElementById('angle');
+    const angleInput = document.getElementById('angleInput');
+    const angleVal = document.getElementById('angle_val');
+
+    const mediumSelect = document.getElementById('mediumSelect');
+    const n2In = document.getElementById('n2');
+    const n2Input = document.getElementById('n2Input');
+    const n2Val = document.getElementById('n2_val');
+
+    const rText = document.getElementById('r');
+    const tip = document.getElementById('tip');
+
+    const n1 = 1.0003;
+    let angle = 30;
+    let n2 = 1.5;
+    let angleInvalid = false;
+
+    // 核心优化：精准匹配最接近的介质选项
+    function matchClosestMedium(targetN2) {
+      // 先收集所有介质选项的数值和索引
+      const mediumOptions = [];
+      for (let i = 0; i < mediumSelect.options.length; i++) {
+        const opt = mediumSelect.options[i];
+        const val = parseFloat(opt.value);
+        if (!isNaN(val)) {
+          mediumOptions.push({
+            index: i,
+            value: val,
+            element: opt
+          });
+        }
+      }
+
+      // 找到差值最小的选项
+      let closest = null;
+      let minDiff = Number.MAX_VALUE;
+      mediumOptions.forEach(opt => {
+        const diff = Math.abs(opt.value - targetN2);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closest = opt;
+        }
+      });
+
+      // 强制选中最接近的选项（无论差值大小）
+      if (closest) {
+        // 先取消所有选中
+        mediumSelect.selectedIndex = -1;
+        // 再选中最接近的
+        closest.element.selected = true;
+      } else {
+        // 无有效选项时清空
+        mediumSelect.selectedIndex = -1;
+      }
+    }
+
+    // 计算临界角函数
+    function calculateCriticalAngle() {
+      if (n2 <= n1) {
+        return '无';
+      }
+      const critical = Math.asin(n1 / n2) * 180 / Math.PI;
+      return critical.toFixed(2) + '°';
+    }
+
+    function draw() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2 | 0;
+      const cy = h / 2 | 0;
+      const L = 170;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 绘制介质背景
+      const grd = ctx.createLinearGradient(0, cy, 0, h);
+      grd.addColorStop(0, 'rgba(173,216,230,0.3)');
+      grd.addColorStop(1, 'rgba(173,216,230,0.7)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, cy, w, h - cy);
+
+      // 绘制分界面
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, cy);
+      ctx.lineTo(w, cy);
+      ctx.stroke();
+
+      // 绘制法线
+      ctx.strokeStyle = '#94a3b8';
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, 0);
+      ctx.lineTo(cx, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 绘制临界角提示（固定在画布右上角）
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '600 14px Arial';
+      ctx.fillText(`临界角：${calculateCriticalAngle()}`, w - 120, 30);
+
+      if (angleInvalid) {
+        // 入射角非法时的提示
+        angleVal.textContent = angle + '°';
+        n2Val.textContent = n2.toFixed(3);
+        rText.textContent = '—';
+        tip.textContent = '❌ 错误：入射角必须在 0–90° 之间！';
+        tip.className = 'error-text';
+
+        // 画布中显示错误提示
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '600 20px Arial';
+        ctx.fillText('入射角输入错误！请输入0-90°', cx - 150, cy);
+        return;
+      }
+
+      const i = angle * Math.PI / 180;
+      const sinI = Math.sin(i);
+      let sinR = (n1 / n2) * sinI;
+      let r = 0;
+      let total = false;
+
+      if (sinR > 1) {
+        total = true;
+        sinR = 1;
+      } else {
+        r = Math.asin(sinR);
+      }
+
+      // 绘制入射光线
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      const ix = cx - L * Math.sin(i);
+      const iy = cy - L * Math.cos(i);
+      ctx.moveTo(ix, iy);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+
+      // 绘制入射角度数（显示在入射光旁）
+      ctx.fillStyle = '#ef4444';
+      ctx.font = '600 16px Arial';
+      ctx.fillText(`${angle.toFixed(2)}°`, ix + 20, iy - 10);
+
+      // 绘制反射光线
+      ctx.strokeStyle = '#9ca3af';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      const rx = cx + L * Math.sin(i);
+      const ry = cy - L * Math.cos(i);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(rx, ry);
+      ctx.stroke();
+
+      if (!total) {
+        // 绘制折射光线
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        const tx = cx + L * Math.sin(r);
+        const ty = cy + L * Math.cos(r);
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // 绘制折射角度数（显示在折射光旁）
+        const rDeg = (r * 180 / Math.PI).toFixed(2);
+        ctx.fillStyle = '#3b82f6';
+        ctx.font = '600 16px Arial';
+        ctx.fillText(`${rDeg}°`, tx - 40, ty + 20);
+      } else {
+        // 全反射时的提示
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '600 18px Arial';
+        ctx.fillText('全反射', cx + 50, cy + 50);
+      }
+
+      // 绘制介质文字
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '600 18px Arial';
+      ctx.fillText('🌤 空气', cx - 70, cy - 25);
+      ctx.fillText('💧 介质', cx - 50, cy + 40);
+
+      // 更新数据显示
+      angleVal.textContent = angle + '°';
+      n2Val.textContent = n2.toFixed(3);
+      if (total) {
+        rText.textContent = '全反射';
+        tip.textContent = '⚠ 发生全反射！';
+        tip.style.color = '#dc2626';
+      } else {
+        const rDeg = (r * 180 / Math.PI).toFixed(2);
+        rText.textContent = rDeg + '°';
+        tip.textContent = '光线正常折射～';
+        tip.style.color = '#047857';
+      }
+      tip.className = '';
+    }
+
+    // 入射角同步与验证
+    function syncAngle() {
+      let val = parseFloat(angleInput.value);
+
+      if (isNaN(val) || val < 0 || val > 90) {
+        angleInvalid = true;
+        angleInput.classList.add('error');
+        draw();
+        return;
+      }
+
+      angleInvalid = false;
+      angleInput.classList.remove('error');
+      angle = val;
+      angleIn.value = val;
+      draw();
+    }
+
+    // 折射率同步（强制匹配最接近介质）
+    function syncN2() {
+      let val = parseFloat(n2Input.value);
+      if (isNaN(val)) val = 1.0;
+      val = Math.max(1.0, Math.min(5.0, val));
+      n2 = val;
+      n2In.value = val;
+      n2Input.value = val;
+
+      // 强制匹配最接近的介质（核心修复）
+      matchClosestMedium(n2);
+
+      syncAngle();
+    }
+
+    // 事件监听
+    angleIn.addEventListener('input', () => {
+      angleInput.value = angleIn.value;
+      syncAngle();
+    });
+
+    angleInput.addEventListener('input', syncAngle);
+
+    mediumSelect.addEventListener('change', () => {
+      const n = parseFloat(mediumSelect.value);
+      n2 = n;
+      n2In.value = n;
+      n2Input.value = n;
+      syncAngle();
+    });
+
+    n2In.addEventListener('input', () => {
+      n2Input.value = n2In.value;
+      syncN2();
+    });
+
+    n2Input.addEventListener('input', syncN2);
+
+    // 初始化时先匹配一次介质
+    matchClosestMedium(n2);
+    draw();
+  </script>
+</body>
+
+</html>

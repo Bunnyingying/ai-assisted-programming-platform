@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的每日作息规划 | 优化版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            /* 养眼风景背景图（可替换） */
+            background: url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80') no-repeat center center fixed;
+            background-size: cover;
+            position: relative;
+            min-height: 100vh;
+        }
+        /* 背景遮罩层 */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.85);
+            z-index: -1;
+        }
+        /* 顶部信息栏 */
+        .header-info {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .header-info h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 2.2rem;
+        }
+        .time-mood {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            color: #34495e;
+            font-size: 1.1rem;
+        }
+        .time-box, .mood-box, .date-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .time-box i, .mood-box i, .date-box i {
+            font-size: 1.3rem;
+            color: #3498db;
+        }
+        /* 输入区域 */
+        .input-area {
+            margin-bottom: 30px;
+            padding: 25px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .input-group {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        label {
+            display: inline-block;
+            width: 90px;
+            font-weight: 500;
+            color: #2c3e50;
+            font-size: 1rem;
+        }
+        /* 下拉+输入组合样式 */
+        .combo-container {
+            display: flex;
+            align-items: center;
+        }
+        .combo-select, .combo-input {
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.3s ease;
+        }
+        .combo-select {
+            width: 180px;
+            margin-right: 8px;
+        }
+        .combo-input {
+            width: 120px;
+        }
+        select, input:focus, .combo-select:focus, .combo-input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.1);
+        }
+        button {
+            padding: 10px 25px;
+            margin-right: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        .add-btn {
+            background-color: #3498db;
+            color: white;
+        }
+        .add-btn:hover {
+            background-color: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(52, 152, 219, 0.2);
+        }
+        .clear-btn {
+            background-color: #e74c3c;
+            color: white;
+        }
+        .clear-btn:hover {
+            background-color: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(231, 76, 60, 0.2);
+        }
+        /* 展示区域 */
+        .show-area {
+            padding: 25px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .show-area h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #f1f1f1;
+            padding-bottom: 10px;
+        }
+        .schedule-item {
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: fadeIn 0.5s ease;
+        }
+        /* 分类样式 */
+        .study {
+            background-color: rgba(52, 152, 219, 0.1);
+            border-left: 4px solid #3498db;
+        }
+        .rest {
+            background-color: rgba(46, 204, 113, 0.1);
+            border-left: 4px solid #2ecc71;
+        }
+        .entertainment {
+            background-color: rgba(241, 196, 15, 0.1);
+            border-left: 4px solid #f1c40f;
+        }
+        .reminder {
+            font-size: 0.85rem;
+            color: #e74c3c;
+            font-weight: 500;
+            background-color: rgba(231, 76, 60, 0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        /* 动画效果 */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            .time-mood {
+                flex-direction: column;
+                gap: 10px;
+            }
+            .input-group {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            label {
+                width: 100%;
+            }
+            .combo-container {
+                width: 100%;
+            }
+            .combo-select, .combo-input {
+                width: 100%;
+                margin-right: 0;
+                margin-bottom: 8px;
+            }
+            button {
+                width: 100%;
+                margin-bottom: 10px;
+                margin-right: 0;
+            }
+        }
+    </style>
+    <!-- 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- 顶部信息栏（时间/日期/今日心情） -->
+    <div class="header-info">
+        <h1>🌿 我的每日作息规划</h1>
+        <div class="time-mood">
+            <div class="time-box">
+                <i class="fas fa-clock"></i>
+                <span id="currentTime">00:00:00</span>
+            </div>
+            <div class="date-box">
+                <i class="fas fa-calendar"></i>
+                <span id="currentDate">2026年03月08日 星期日</span>
+            </div>
+            <div class="mood-box">
+                <i class="fas fa-heart"></i>
+                <select id="moodSelect" onchange="updateMood()">
+                    <option value="选择今日心情">选择今日心情</option>
+                    <option value="元气满满">元气满满 😊</option>
+                    <option value="平静放松">平静放松 😌</option>
+                    <option value="稍显疲惫">稍显疲惫 😩</option>
+                    <option value="专注高效">专注高效 🚀</option>
+                    <option value="轻松愉悦">轻松愉悦 🥳</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 输入区域（下拉+输入组合） -->
+    <div class="input-area">
+        <div class="input-group">
+            <label>时间段：</label>
+            <div class="combo-container">
+                <select id="timeSelect" class="combo-select">
+                    <option value="">选择常用时间段</option>
+                    <option value="6:00-7:00">6:00-7:00（晨起）</option>
+                    <option value="7:00-8:00">7:00-8:00（早餐/通勤）</option>
+                    <option value="8:00-12:00">8:00-12:00（上午学习/工作）</option>
+                    <option value="12:00-14:00">12:00-14:00（午餐/午休）</option>
+                    <option value="14:00-18:00">14:00-18:00（下午学习/工作）</option>
+                    <option value="18:00-20:00">18:00-20:00（晚餐/休闲）</option>
+                    <option value="20:00-22:00">20:00-22:00（晚间学习/放松）</option>
+                    <option value="22:00-23:00">22:00-23:00（睡前准备）</option>
+                </select>
+                <input type="text" id="timeCustom" class="combo-input" placeholder="自定义时间段">
+            </div>
+        </div>
+        <div class="input-group">
+            <label>事项：</label>
+            <div class="combo-container">
+                <select id="thingSelect" class="combo-select">
+                    <option value="">选择常用事项</option>
+                    <option value="晨读英语">晨读英语</option>
+                    <option value="数学刷题">数学刷题</option>
+                    <option value="午休小憩">午休小憩</option>
+                    <option value="户外运动">户外运动</option>
+                    <option value="看电影/追剧">看电影/追剧</option>
+                    <option value="整理笔记">整理笔记</option>
+                    <option value="睡前阅读">睡前阅读</option>
+                </select>
+                <input type="text" id="thingCustom" class="combo-input" placeholder="自定义事项">
+            </div>
+        </div>
+        <div class="input-group">
+            <label>分类：</label>
+            <select id="typeSelect" class="combo-select">
+                <option value="study">学习</option>
+                <option value="rest">休息</option>
+                <option value="entertainment">娱乐</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>提醒：</label>
+            <input type="checkbox" id="reminderCheck">
+            <span>需要时间提醒</span>
+        </div>
+        <button class="add-btn" onclick="addSchedule()">添加作息</button>
+        <button class="clear-btn" onclick="clearAll()">一键清空</button>
+    </div>
+    
+    <!-- 展示区域 -->
+    <div class="show-area">
+        <h3>📋 今日作息列表</h3>
+        <div id="scheduleList"></div>
+    </div>
+
+    <script>
+        // 存储所有作息数据
+        let scheduleData = [];
+
+        // ========== 实时时间/日期 ==========
+        function updateTimeAndDate() {
+            const now = new Date();
+            // 格式化时间
+            const hours = now.getHours().toString().padStart(2, '0');
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const seconds = now.getSeconds().toString().padStart(2, '0');
+            document.getElementById('currentTime').textContent = `${hours}:${minutes}:${seconds}`;
+            
+            // 格式化日期
+            const year = now.getFullYear();
+            const month = (now.getMonth() + 1).toString().padStart(2, '0');
+            const day = now.getDate().toString().padStart(2, '0');
+            const weekDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            const weekDay = weekDays[now.getDay()];
+            document.getElementById('currentDate').textContent = `${year}年${month}月${day}日 ${weekDay}`;
+        }
+        updateTimeAndDate();
+        setInterval(updateTimeAndDate, 1000);
+
+        // ========== 今日心情更新 ==========
+        function updateMood() {
+            // 仅做展示，无需复杂逻辑
+            const mood = document.getElementById('moodSelect').value;
+            if (mood === "选择今日心情") return;
+            // 可选：添加心情选择后的轻微反馈
+            document.getElementById('moodSelect').style.color = "#e74c3c";
+            setTimeout(() => {
+                document.getElementById('moodSelect').style.color = "#34495e";
+            }, 1000);
+        }
+
+        // ========== 核心功能：添加作息（适配下拉+自定义输入） ==========
+        function addSchedule() {
+            // 获取时间段（优先自定义，无则选下拉）
+            const timeSelect = document.getElementById('timeSelect').value;
+            const timeCustom = document.getElementById('timeCustom').value.trim();
+            const time = timeCustom || timeSelect;
+            
+            // 获取事项（优先自定义，无则选下拉）
+            const thingSelect = document.getElementById('thingSelect').value;
+            const thingCustom = document.getElementById('thingCustom').value.trim();
+            const thing = thingCustom || thingSelect;
+            
+            // 获取分类和提醒
+            const type = document.getElementById('typeSelect').value;
+            const needReminder = document.getElementById('reminderCheck').checked;
+            
+            // 校验输入
+            if (!time || !thing) {
+                alert('时间段和事项不能为空哦！\n可选择预设项或手动输入~');
+                return;
+            }
+            
+            // 组装数据
+            const scheduleItem = {
+                time: time,
+                thing: thing,
+                type: type,
+                reminder: needReminder
+            };
+            scheduleData.push(scheduleItem);
+            renderScheduleList();
+            
+            // 清空输入/重置下拉
+            document.getElementById('timeSelect').value = "";
+            document.getElementById('timeCustom').value = "";
+            document.getElementById('thingSelect').value = "";
+            document.getElementById('thingCustom').value = "";
+            document.getElementById('reminderCheck').checked = false;
+        }
+
+        // ========== 渲染作息列表 ==========
+        function renderScheduleList() {
+            const listContainer = document.getElementById('scheduleList');
+            listContainer.innerHTML = '';
+            
+            if (scheduleData.length === 0) {
+                listContainer.innerHTML = '<div style="text-align:center; color:#999; padding:20px;">暂无作息记录，添加你的第一条规划吧 ✨</div>';
+                return;
+            }
+            
+            scheduleData.forEach((item) => {
+                const itemElement = document.createElement('div');
+                itemElement.className = `schedule-item ${item.type}`;
+                
+                let reminderText = item.reminder ? '<span class="reminder">[需提醒]</span>' : '';
+                let typeText = '';
+                switch(item.type) {
+                    case 'study': typeText = '[学习]'; break;
+                    case 'rest': typeText = '[休息]'; break;
+                    case 'entertainment': typeText = '[娱乐]'; break;
+                }
+                
+                itemElement.innerHTML = `
+                    <span><strong>${item.time}</strong> ${typeText} ${item.thing}</span>
+                    ${reminderText}
+                `;
+                
+                listContainer.appendChild(itemElement);
+            });
+        }
+
+        // ========== 一键清空 ==========
+        function clearAll() {
+            if (confirm('确定要清空所有作息记录吗？')) {
+                scheduleData = [];
+                renderScheduleList();
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第9课 · AI天气智能问答系统 — 接入大语言模型</title>
+
+  <!-- Chart.js 轻量图表 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- 高德地图安全配置 & SDK -->
+  <script type="text/javascript">
+    window._AMapSecurityConfig = {
+      securityJsCode: 'c747e264903fab7555f0187e6c8cd9c3', // 请替换为你自己的安全密钥
+    }
+  </script>
+  <script type="text/javascript"
+    src="https://webapi.amap.com/maps?v=2.0&key=e751d857e94a8bb9500b41a64f1d727f&plugin=AMap.DistrictSearch,AMap.Weather,AMap.InfoWindow,AMap.CitySearch,AMap.Geocoder"></script>
+  <!-- ↑ 请将上方 key 替换为你的高德 Web 端 Key ↑ -->
+
+  <style>
+    /* 样式保持原样，此处省略以节省篇幅，与您提供的一致 */
+    :root {
+      --primary-bg: #f5f7fa;
+      --panel-bg: rgba(255, 255, 255, 0.85);
+      --text-main: #2c3e50;
+      --text-muted: #7f8c8d;
+      --border-radius: 16px;
+      --highlight-color: #3498db;
+      --ai-chat-bg: rgba(255, 255, 255, 0.5);
+      --card-border: rgba(255, 255, 255, 0.6);
+      --table-border: rgba(0, 0, 0, 0.05);
+      --table-header-bg: rgba(255, 255, 255, 0.5);
+      --condition-bg: rgba(255, 255, 255, 0.4);
+      --tag-bg: rgba(255, 255, 255, 0.7);
+      --coord-bg: rgba(0, 0, 0, 0.05);
+      --chat-user-bg: #e1f0fa;
+      --chat-ai-bg: #ffffff;
+    }
+
+    body.dark-mode {
+      --primary-bg: #121212;
+      --panel-bg: rgba(30, 35, 40, 0.85);
+      --text-main: #ecf0f1;
+      --text-muted: #95a5a6;
+      --highlight-color: #5dade2;
+      --ai-chat-bg: rgba(20, 25, 30, 0.6);
+      --card-border: rgba(255, 255, 255, 0.05);
+      --table-border: rgba(255, 255, 255, 0.05);
+      --table-header-bg: rgba(0, 0, 0, 0.2);
+      --condition-bg: rgba(0, 0, 0, 0.2);
+      --tag-bg: rgba(0, 0, 0, 0.3);
+      --coord-bg: rgba(255, 255, 255, 0.1);
+      --chat-user-bg: #2c3e50;
+      --chat-ai-bg: #1e2a36;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'PingFang SC', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+    }
+
+    body {
+      background-color: var(--primary-bg);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    svg {
+      vertical-align: middle;
+    }
+
+    header {
+      height: 70px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px;
+      z-index: 10;
+    }
+
+    .logo {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      color: var(--text-main);
+    }
+
+    .logo small {
+      font-size: 14px;
+      font-weight: 400;
+      margin-left: 8px;
+      color: var(--text-muted);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-box input {
+      width: 250px;
+      padding: 10px 15px;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      background: var(--primary-bg);
+      color: var(--text-main);
+      outline: none;
+      font-size: 14px;
+    }
+
+    .search-box input:focus {
+      border-color: var(--highlight-color);
+    }
+
+    .search-box button {
+      padding: 10px 20px;
+      background-color: var(--highlight-color);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-box button:hover {
+      opacity: 0.9;
+    }
+
+    .ip-location {
+      font-size: 14px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .theme-toggle {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    #map-container {
+      width: 60%;
+      height: 100%;
+      position: relative;
+    }
+
+    #resizer {
+      width: 6px;
+      background-color: var(--table-border);
+      cursor: col-resize;
+      transition: background-color 0.2s;
+      z-index: 5;
+    }
+
+    #resizer:hover,
+    #resizer:active {
+      background-color: var(--highlight-color);
+    }
+
+    #weather-panel {
+      width: 40%;
+      height: 100%;
+      padding: 20px;
+      background: var(--primary-bg);
+      overflow-y: auto;
+      border-left: 1px solid var(--card-border);
+    }
+
+    .card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+      border: 1px solid var(--card-border);
+    }
+
+    .current-weather {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cw-main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cw-main-content h2 {
+      font-size: 28px;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .coords-text {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--coord-bg);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-family: 'Helvetica Neue', monospace;
+    }
+
+    .cw-main-content .temp {
+      font-size: 48px;
+      font-weight: bold;
+      color: var(--highlight-color);
+      margin: 5px 0;
+    }
+
+    .cw-main-content .desc-box {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 15px;
+    }
+
+    .weather-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .tag-box {
+      background: var(--tag-bg);
+      border: 1px solid var(--card-border);
+      padding: 8px 12px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .cw-main-icon {
+      flex-shrink: 0;
+      width: 100px;
+      height: 100px;
+      margin-left: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      filter: drop-shadow(0px 8px 16px rgba(52, 152, 219, 0.2));
+    }
+
+    .condition-container {
+      display: flex;
+      justify-content: space-between;
+      text-align: center;
+      background: var(--condition-bg);
+      border-radius: 12px;
+      padding: 15px 10px;
+    }
+
+    .condition-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .condition-item .date {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 180px;
+      width: 100%;
+      padding: 0 10px;
+    }
+
+    .forecast-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .forecast-table th,
+    .forecast-table td {
+      padding: 12px 10px;
+      text-align: center;
+      border-bottom: 1px solid var(--table-border);
+    }
+
+    .forecast-table th {
+      color: var(--text-muted);
+      font-weight: 500;
+      background: var(--table-header-bg);
+    }
+
+    .forecast-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .td-weather {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* AI 浮动窗样式 */
+    #ai-chat-window {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      width: 350px;
+      height: 450px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border-radius: var(--border-radius);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+      border: 1px solid var(--card-border);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.3s ease;
+      overflow: hidden;
+    }
+
+    /* ---------- 修改后的最小化样式 ---------- */
+    #ai-chat-window.minimized {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      cursor: pointer;
+      /* 固定白色背景，不受主题影响 */
+      background: #ffffff !important;
+      border: 2px solid rgba(0, 0, 0, 0.1) !important;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+      backdrop-filter: none !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ai-chat-window.minimized .chat-content {
+      display: none;
+    }
+
+    #ai-chat-window.minimized .window-header {
+      display: none;
+      /* 完全隐藏标题栏 */
+    }
+
+    /* 最小化时显示的文字图标 */
+    .minimized-icon {
+      display: none;
+      font-size: 18px;
+      font-weight: 700;
+      color: #2c3e50 !important;
+      /* 深色文字，确保在白色背景上清晰 */
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    #ai-chat-window.minimized .minimized-icon {
+      display: block;
+    }
+
+    /* 同时确保窗口头部内的控件在最小化时不显示 */
+    #ai-chat-window.minimized .window-header h3,
+    #ai-chat-window.minimized .btn-clear,
+    #ai-chat-window.minimized .minimize-btn {
+      display: none;
+    }
+
+    .window-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--card-border);
+      border-radius: var(--border-radius) var(--border-radius) 0 0;
+    }
+
+    .window-header h3 {
+      font-size: 16px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .minimized-icon {
+      display: none;
+      font-size: 16px;
+      font-weight: bold;
+      color: #333;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    #ai-chat-window.minimized .minimized-icon {
+      display: block;
+    }
+
+    .btn-clear {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-right: 8px;
+    }
+
+    .btn-clear:hover {
+      background: var(--highlight-color);
+      color: white;
+      border-color: transparent;
+    }
+
+    .minimize-btn {
+      background: transparent;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      font-size: 18px;
+      cursor: pointer;
+      color: var(--text-main);
+      padding: 5px;
+      border-radius: 4px;
+    }
+
+    .minimize-line {
+      display: inline-block;
+      width: 20px;
+      height: 2px;
+      margin-bottom: 3px;
+      background: rgba(0, 0, 0, 0.4);
+    }
+
+    .chat-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 15px;
+      overflow: hidden;
+    }
+
+    .chat-messages-window {
+      flex: 1;
+      background: var(--ai-chat-bg);
+      border-radius: 12px;
+      padding: 15px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 15px;
+      border: 1px solid var(--card-border);
+    }
+
+    .chat-message {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      word-break: break-word;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+
+    .chat-message.user {
+      align-self: flex-end;
+      background: var(--chat-user-bg);
+      color: var(--text-main);
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-message.ai {
+      align-self: flex-start;
+      background: var(--chat-ai-bg);
+      border: 1px solid var(--card-border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-input-area-window {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input-area-window input {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid var(--card-border);
+      border-radius: 30px;
+      background: var(--primary-bg);
+      color: var(--text-main);
+      outline: none;
+      font-size: 14px;
+    }
+
+    .chat-input-area-window button {
+      background: var(--highlight-color);
+      border: none;
+      border-radius: 30px;
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: white;
+    }
+
+    .chat-input-area-window button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .api-note-window {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .custom-info-window {
+      padding: 10px;
+      background: var(--panel-bg);
+      color: var(--text-main);
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      font-size: 13px;
+      text-align: center;
+      border: 1px solid var(--card-border);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+
+    body.dark-mode ::-webkit-scrollbar-thumb {
+      background: #4a5568;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">
+      🌦️ 微观天气图 · AI问答
+      <small>第9课 · 接入大语言模型</small>
+    </div>
+
+    <div class="header-controls">
+      <div class="ip-location" id="ipLocation">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        定位中...
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="输入省/市，或点击地图" value="广州市">
+        <button onclick="searchRegion()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          探索区域
+        </button>
+      </div>
+
+      <button class="theme-toggle" onclick="toggleTheme()" title="切换亮/暗模式">🌓</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="map-container"></div>
+    <div id="resizer"></div>
+    <div id="weather-panel">
+
+      <!-- 实时天气卡片 -->
+      <div class="card current-weather" id="currentBox">
+        <div class="cw-main-content">
+          <h2 id="cw-city">加载中...</h2>
+          <div class="temp" id="cw-temp">--°C</div>
+          <div class="desc-box" id="cw-desc">--</div>
+          <div class="weather-tags">
+            <div class="tag-box" id="cw-humidity">湿度: --%</div>
+            <div class="tag-box" id="cw-wind">风向: --</div>
+            <div class="tag-box" id="cw-time">更新时间: --</div>
+          </div>
+        </div>
+        <div class="cw-main-icon" id="cw-main-icon"></div>
+      </div>
+
+      <!-- 今日气温模拟 -->
+      <div class="card">
+        <h3 style="margin-bottom: 15px; font-size: 16px;">今日气温动态模拟 (0h - 24h)</h3>
+        <div class="chart-container" style="height: 120px;">
+          <canvas id="hourlyChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 天气状况预报 -->
+      <div class="card">
+        <h3 style="margin-bottom: 15px; font-size: 16px;">天气状况预报</h3>
+        <div class="condition-container" id="conditionBox"></div>
+      </div>
+
+      <!-- 气温趋势 + 逐日预报表格 -->
+      <div class="card" style="padding: 0;">
+        <h3 style="margin: 20px 20px 15px 20px; font-size: 16px;">气温趋势与逐日预报</h3>
+        <div class="chart-container" style="margin-bottom: 10px;">
+          <canvas id="tempChart"></canvas>
+        </div>
+        <table class="forecast-table">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>天气</th>
+              <th>风力</th>
+              <th>气温 (夜~日)</th>
+            </tr>
+          </thead>
+          <tbody id="forecastTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- AI聊天小窗 -->
+  <div id="ai-chat-window" onclick="if(this.classList.contains('minimized')) toggleChatWindow();">
+    <div class="window-header">
+      <h3>
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        AI 天气助手
+      </h3>
+      <div style="display: flex; align-items: center;">
+        <button class="btn-clear" onclick="event.stopPropagation(); resetChatSession();">清空</button>
+        <button class="minimize-btn" onclick="event.stopPropagation(); toggleChatWindow();"><span
+            class="minimize-line"></span></button>
+      </div>
+    </div>
+    <span class="minimized-icon">AI</span>
+    <div class="chat-content">
+      <div id="chatMessagesWindow" class="chat-messages-window">
+        <div class="chat-message ai">
+          你好！我是基于大模型的天气助手。<br>
+          你可以直接问“北京现在天气如何？”、“上海明天会下雨吗？”。
+        </div>
+      </div>
+      <div class="chat-input-area-window">
+        <input type="text" id="chatInputWindow" placeholder="问问天气相关的问题…" />
+        <button id="sendChatBtnWindow" onclick="sendUserMessage()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+      <div class="api-note-window">
+        ⚡ 纯前端调用大模型API · 请在代码中填入你的API Key
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ======================== 高德地图 & 天气核心 ========================
+    let map, districtSearch, weather, geocoder, polygons = [], infoWindow;
+    let tempChartInstance = null, hourlyChartInstance = null;
+    window.currentHoverTemp = '';
+    Chart.defaults.color = '#7f8c8d';
+
+    function getWeatherIcon(weatherStr, size = 28) {
+      const baseProps = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="#3498db"`;
+      if (weatherStr.includes('晴')) return `<svg ${baseProps.replace('#3498db', '#f39c12')}><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
+      if (weatherStr.includes('雷')) return `<svg ${baseProps}><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"></path><polyline points="13 11 9 17 15 17 11 23"></polyline></svg>`;
+      if (weatherStr.includes('雨')) return `<svg ${baseProps}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path><path d="M16 14v6"></path><path d="M8 14v6"></path><path d="M12 16v6"></path></svg>`;
+      if (weatherStr.includes('多云')) return `<svg ${baseProps}><path d="M12 2v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="M20 12h2"></path><path d="m19.07 4.93-1.41 1.41"></path><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"></path><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path></svg>`;
+      if (weatherStr.includes('阴')) return `<svg ${baseProps}><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>`;
+      if (weatherStr.includes('雪')) return `<svg ${baseProps}><line x1="2" y1="12" x2="22" y2="12"></line><line x1="12" y1="2" x2="12" y2="22"></line><path d="m20 16-4-4 4-4"></path><path d="m4 8 4 4-4 4"></path><path d="m16 4-4 4-4-4"></path><path d="m8 20 4-4 4 4"></path></svg>`;
+      return `<svg ${baseProps}><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path></svg>`;
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle('dark-mode');
+      const isDark = document.body.classList.contains('dark-mode');
+      map.setMapStyle(isDark ? 'amap://styles/dark' : 'amap://styles/whitesmoke');
+      Chart.defaults.color = isDark ? '#95a5a6' : '#7f8c8d';
+      if (tempChartInstance) tempChartInstance.update();
+      if (hourlyChartInstance) hourlyChartInstance.update();
+    }
+
+    function toggleChatWindow() {
+      const win = document.getElementById('ai-chat-window');
+      const btn = document.querySelector('.minimize-btn');
+      win.classList.toggle('minimized');
+
+      // 根据最小化状态改变按钮显示的内容
+      if (win.classList.contains('minimized')) {
+        btn.innerHTML = `<span style="display:inline-block; width:20px; height:2px; background:currentColor;"></span>`; // 可以保留横线，但会被隐藏，所以无所谓
+      } else {
+        btn.innerHTML = `<span class="minimize-line"></span>`; // 横线表示"最小化"
+      }
+    }
+
+    // 拖拽分栏
+    const resizer = document.getElementById('resizer');
+    const leftSide = document.getElementById('map-container');
+    const rightSide = document.getElementById('weather-panel');
+    let isResizing = false;
+    resizer.addEventListener('mousedown', () => { isResizing = true; document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none'; });
+    document.addEventListener('mousemove', (e) => {
+      if (!isResizing) return;
+      let newLeftWidth = (e.clientX / document.body.clientWidth) * 100;
+      if (newLeftWidth < 20) newLeftWidth = 20; if (newLeftWidth > 80) newLeftWidth = 80;
+      leftSide.style.width = `${newLeftWidth}%`; rightSide.style.width = `${100 - newLeftWidth}%`;
+    });
+    document.addEventListener('mouseup', () => {
+      if (isResizing) {
+        isResizing = false; document.body.style.cursor = 'default'; document.body.style.userSelect = 'auto';
+        if (tempChartInstance) tempChartInstance.resize();
+        if (hourlyChartInstance) hourlyChartInstance.resize();
+      }
+    });
+
+    function initApp() {
+      map = new AMap.Map('map-container', { resizeEnable: true, zoom: 5, center: [104.299012, 35.132296], mapStyle: 'amap://styles/whitesmoke' });
+      districtSearch = new AMap.DistrictSearch({ subdistrict: 0, extensions: 'all', level: 'city' });
+      weather = new AMap.Weather();
+      geocoder = new AMap.Geocoder();
+      infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -10) });
+
+      let citySearch = new AMap.CitySearch();
+      citySearch.getLocalCity(function (status, result) {
+        if (status === 'complete' && result.info === 'OK') {
+          const city = result.city || result.province;
+          document.getElementById('ipLocation').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> ${result.province} ${city}`;
+          document.getElementById('searchInput').value = city;
+          searchRegion();
+        } else {
+          document.getElementById('ipLocation').innerText = "定位失败";
+          searchRegion();
+        }
+      });
+
+      map.on('click', function (e) {
+        geocoder.getAddress(e.lnglat, function (status, result) {
+          if (status === 'complete' && result.regeocode) {
+            let addressComponent = result.regeocode.addressComponent;
+            let targetCity = addressComponent.city || addressComponent.district || addressComponent.province;
+            if (targetCity) {
+              document.getElementById('searchInput').value = targetCity;
+              searchRegion();
+            }
+          }
+        });
+      });
+    }
+
+    function searchRegion() {
+      const keyword = document.getElementById('searchInput').value.trim();
+      if (!keyword) return;
+      districtSearch.search(keyword, function (status, result) {
+        if (status === 'complete' && result.districtList.length > 0) {
+          const district = result.districtList[0];
+          drawBounds(district);
+          fetchWeather(district.name, district.center);
+        } else {
+          fetchWeather(keyword, null);
+        }
+      });
+    }
+
+    function drawBounds(district) {
+      if (polygons.length > 0) { map.remove(polygons); polygons = []; }
+      const bounds = district.boundaries;
+      if (bounds) {
+        for (let i = 0; i < bounds.length; i++) {
+          let polygon = new AMap.Polygon({
+            map: map, path: bounds[i], strokeWeight: 2, strokeColor: '#3498db', fillColor: '#80d8ff', fillOpacity: 0.2, cursor: 'pointer'
+          });
+          polygon.on('mouseover', (e) => { polygon.setOptions({ fillOpacity: 0.5 }); showInfoWindow(e.lnglat, district.name); });
+          polygon.on('mouseout', () => { polygon.setOptions({ fillOpacity: 0.2 }); infoWindow.close(); });
+          polygons.push(polygon);
+        }
+        map.setFitView(polygons);
+      }
+    }
+
+    function showInfoWindow(lnglat, cityName) {
+      const tempInfo = window.currentHoverTemp || '加载中...';
+      infoWindow.setContent(`<div class="custom-info-window"><strong>${cityName}</strong><br>当前状况: ${tempInfo}</div>`);
+      infoWindow.open(map, lnglat);
+    }
+
+    let currentWeatherSnapshot = { city: '', temp: '', weather: '', humidity: '', wind: '', reportTime: '' };
+
+    function fetchWeather(cityName, lnglat) {
+      weather.getLive(cityName, function (err, data) {
+        if (!err) {
+          currentWeatherSnapshot = {
+            city: data.city,
+            temp: data.temperature,
+            weather: data.weather,
+            humidity: data.humidity,
+            wind: `${data.windDirection}风 ${data.windPower}级`,
+            reportTime: data.reportTime
+          };
+
+          let coordsStr = "";
+          if (lnglat) {
+            let lng = typeof lnglat.lng === 'function' ? lnglat.lng() : lnglat.lng;
+            let lat = typeof lnglat.lat === 'function' ? lnglat.lat() : lnglat.lat;
+            coordsStr = `<span class="coords-text">E: ${lng.toFixed(2)}°, N: ${lat.toFixed(2)}°</span>`;
+          }
+
+          document.getElementById('cw-city').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>${data.city}${coordsStr}`;
+          document.getElementById('cw-temp').innerText = data.temperature + '°C';
+          document.getElementById('cw-desc').innerHTML = `<span>${data.weather}</span>`;
+          document.getElementById('cw-main-icon').innerHTML = getWeatherIcon(data.weather, 80);
+          document.getElementById('cw-humidity').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"></path></svg>湿度: ${data.humidity}%`;
+          document.getElementById('cw-wind').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>${data.windDirection}风 ${data.windPower}级`;
+          document.getElementById('cw-time').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>更新时间: ${data.reportTime.split(' ')[1]}`;
+          window.currentHoverTemp = data.temperature + '°C, ' + data.weather;
+          resetAIContextWithWeather();
+        }
+      });
+
+      weather.getForecast(cityName, function (err, data) {
+        if (!err && data.forecasts) {
+          renderConditions(data.forecasts);
+          renderChart(data.forecasts);
+          renderTable(data.forecasts);
+          if (data.forecasts[0]) {
+            renderHourlyChartMock(parseFloat(currentWeatherSnapshot.temp) || 20, parseFloat(data.forecasts[0].dayTemp), parseFloat(data.forecasts[0].nightTemp));
+          }
+        }
+      });
+    }
+
+    function renderConditions(forecastData) {
+      const box = document.getElementById('conditionBox');
+      box.innerHTML = '';
+      const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      forecastData.forEach((f, idx) => {
+        const weekStr = idx === 0 ? '今天' : idx === 1 ? '明天' : weekNames[new Date(f.date).getDay()];
+        box.innerHTML += `<div class="condition-item"><div class="date">${weekStr} <br>${f.date.substring(5)}</div>${getWeatherIcon(f.dayWeather, 32)}<div class="wea-text">${f.dayWeather}</div></div>`;
+      });
+    }
+
+    function renderHourlyChartMock(current, max, min) {
+      const ctx = document.getElementById('hourlyChart').getContext('2d');
+      const labels = ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'];
+      const amplitude = (max - min) / 2;
+      const center = min + amplitude;
+      const data = [center, min, center - amplitude * 0.5, max - amplitude * 0.2, max, center, min + amplitude * 0.2];
+      if (hourlyChartInstance) hourlyChartInstance.destroy();
+      hourlyChartInstance = new Chart(ctx, {
+        type: 'line', data: { labels, datasets: [{ label: '动态估值 (°C)', data, borderColor: '#9b59b6', backgroundColor: 'rgba(155,89,182,0.1)', borderWidth: 2, tension: 0.5, fill: true }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+      });
+    }
+
+    function renderChart(forecastData) {
+      const ctx = document.getElementById('tempChart').getContext('2d');
+      const labels = forecastData.map(f => f.date.substring(5));
+      const dayTemps = forecastData.map(f => f.dayTemp);
+      const nightTemps = forecastData.map(f => f.nightTemp);
+      if (tempChartInstance) tempChartInstance.destroy();
+      tempChartInstance = new Chart(ctx, {
+        type: 'line', data: {
+          labels, datasets: [
+            { label: '白天 (°C)', data: dayTemps, borderColor: '#e74c3c', backgroundColor: 'rgba(231,76,60,0.1)', borderWidth: 2, tension: 0.4, fill: true },
+            { label: '夜间 (°C)', data: nightTemps, borderColor: '#3498db', backgroundColor: 'rgba(52,152,219,0.1)', borderWidth: 2, tension: 0.4, fill: true }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { grid: { color: 'rgba(150,150,150,0.1)' } }, x: { grid: { display: false } } } }
+      });
+    }
+
+    function renderTable(forecastData) {
+      const tbody = document.getElementById('forecastTableBody');
+      tbody.innerHTML = '';
+      const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      forecastData.forEach((d, idx) => {
+        const weekStr = idx === 0 ? '今天' : idx === 1 ? '明天' : weekNames[new Date(d.date).getDay()];
+        tbody.innerHTML += `<tr><td>${weekStr}<br><span style="font-size:12px;color:var(--text-muted);">${d.date.substring(5)}</span></td><td><div class="td-weather">${getWeatherIcon(d.dayWeather, 24)} ${d.dayWeather}</div></td><td>${d.dayWindPower}级</td><td class="temp-range">${d.nightTemp}°C ~ ${d.dayTemp}°C</td></tr>`;
+      });
+    }
+
+    // ======================== 第9课 AI 问答模块 (纯前端调用大模型) ========================
+    // 请在这里配置你的大模型 API (支持阿里云百炼 / 智谱等)
+    const AI_API_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions";  // 完整端点 ✅ 已修正
+    const AI_API_KEY = "7ff8dcf7d8fb4b86980142f3c423b9a9.PHKiPlL2f2BhazyY";  // ⚠️ 请填入你的API Key (仅课堂使用，课后废弃)
+    const AI_MODEL = "glm-4-flash";
+
+    let conversationHistory = [
+      { role: "system", content: "你是一个专业的、友好的天气助手。你会根据提供的城市天气数据，回答用户关于穿衣、出行、活动建议等问题。回答简洁准确，不超过150字。" }
+    ];
+
+    function resetAIContextWithWeather() {
+      const snap = currentWeatherSnapshot;
+      if (!snap.city) return;
+      const weatherContext = `【当前天气上下文】城市：${snap.city}。实时天气：${snap.weather}，气温${snap.temp}℃，湿度${snap.humidity}%，风力${snap.wind}。更新时间${snap.reportTime}。请基于这些数据回答用户问题。`;
+      conversationHistory = [
+        { role: "system", content: "你是一个专业的、友好的天气助手。你会根据提供的城市天气数据，回答用户关于穿衣、出行、活动建议等问题。回答简洁准确，不超过150字。" },
+        { role: "user", content: weatherContext },
+        { role: "assistant", content: "好的，我已了解当前天气状况。请问有什么可以帮您？" }
+      ];
+      const chatBox = document.getElementById('chatMessagesWindow');
+      chatBox.innerHTML = `<div class="chat-message ai">当前城市：${snap.city}，${snap.weather}，${snap.temp}℃。<br>有什么可以帮您？</div>`;
+    }
+
+    function resetChatSession() {
+      if (currentWeatherSnapshot.city) {
+        resetAIContextWithWeather();
+      } else {
+        conversationHistory = [{ role: "system", content: "你是一个专业的天气助手。" }];
+        document.getElementById('chatMessagesWindow').innerHTML = `<div class="chat-message ai">对话已清空。你可以直接问“北京天气怎么样”。</div>`;
+      }
+    }
+
+    function addChatMessage(role, text) {
+      const chatBox = document.getElementById('chatMessagesWindow');
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `chat-message ${role}`;
+      msgDiv.innerText = text;
+      chatBox.appendChild(msgDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function showTypingIndicator() {
+      const chatBox = document.getElementById('chatMessagesWindow');
+      const typingDiv = document.createElement('div');
+      typingDiv.className = 'chat-message ai typing';
+      typingDiv.id = 'typingIndicator';
+      typingDiv.innerHTML = `<span class="typing-indicator">💬 思考中...</span>`;
+      chatBox.appendChild(typingDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+      const typing = document.getElementById('typingIndicator');
+      if (typing) typing.remove();
+    }
+
+    function extractCityFromQuestion(question) {
+      const text = question.trim();
+      const patterns = [
+        /(?:查|查询|看看|看下|看一下|想看|我想看|我想知道|帮我查|帮我看|请问)?\s*([A-Za-z\u4e00-\u9fa5]{2,20}(?:特别行政区|自治州|地区|盟|州|市|区|县|旗)?)(?:的)?(?:天气|气温|温度|降雨|风力|湿度|预报)/,
+        /([A-Za-z\u4e00-\u9fa5]{2,20}(?:特别行政区|自治州|地区|盟|州|市|区|县|旗)?)(?=(?:今天|明天|后天|本周|这周|未来|天气|气温|温度|降雨|风力|湿度|预报))/
+      ];
+
+      for (const pattern of patterns) {
+        const match = text.match(pattern);
+        if (!match || !match[1]) continue;
+
+        let city = match[1].trim();
+        city = city.replace(/^(我想知道|我想查|我想看|帮我查一下|帮我查|帮我看下|帮我看|请问|请查|查一下|查查|看看|看下|看一下|查询|查)\s*/, '');
+        city = city.replace(/的$/, '');
+        if (city.length >= 2) return city;
+      }
+      return '';
+    }
+
+    function getLiveWeatherByCity(cityName) {
+      return new Promise((resolve, reject) => {
+        weather.getLive(cityName, function (err, data) {
+          if (err || !data) {
+            reject(new Error('live_weather_failed'));
+            return;
+          }
+          resolve(data);
+        });
+      });
+    }
+
+    function getForecastWeatherByCity(cityName) {
+      return new Promise((resolve, reject) => {
+        weather.getForecast(cityName, function (err, data) {
+          if (err || !data) {
+            reject(new Error('forecast_weather_failed'));
+            return;
+          }
+          resolve(data);
+        });
+      });
+    }
+
+    async function buildWeatherContextForQuestion(question) {
+      if (!weather) {
+        return { error: '天气服务尚未初始化，请刷新页面后重试。' };
+      }
+
+      const extractedCity = extractCityFromQuestion(question);
+      const targetCity = extractedCity || currentWeatherSnapshot.city;
+
+      if (!targetCity) {
+        return { error: '请在问题里带上城市名，例如“北京明天天气怎么样”。' };
+      }
+
+      const [liveResult, forecastResult] = await Promise.allSettled([
+        getLiveWeatherByCity(targetCity),
+        getForecastWeatherByCity(targetCity)
+      ]);
+
+      if (liveResult.status !== 'fulfilled') {
+        if (extractedCity) {
+          return { error: `没有查到“${targetCity}”的天气，请换一个更完整的城市名（如“北京市”）。` };
+        }
+        return { error: '暂时无法获取天气数据，请稍后重试。' };
+      }
+
+      const live = liveResult.value;
+      const forecast = forecastResult.status === 'fulfilled' ? forecastResult.value : null;
+      const forecastSummary = forecast && forecast.forecasts && forecast.forecasts.length > 0
+        ? forecast.forecasts.slice(0, 3).map(item => `${item.date.substring(5)} ${item.dayWeather} ${item.nightTemp}~${item.dayTemp}℃`).join('；')
+        : '暂无未来天气数据';
+
+      const weatherContext = `【高德天气实时数据】城市：${live.city}。天气：${live.weather}，温度：${live.temperature}℃，湿度：${live.humidity}%，风向风力：${live.windDirection}风 ${live.windPower}级，发布时间：${live.reportTime}。未来三天：${forecastSummary}。请严格基于这些天气数据回答用户问题；若用户问题超出天气数据范围，请明确说明。`;
+      return { context: weatherContext, city: live.city || targetCity };
+    }
+
+    async function sendUserMessage() {
+      const input = document.getElementById('chatInputWindow');
+      const question = input.value.trim();
+      if (!question) return;
+
+      if (!AI_API_KEY) {
+        addChatMessage('ai', '⚠️ 请先在代码中配置大模型API Key (AI_API_KEY)，具体见注释。课堂可申请临时Key。');
+        input.value = '';
+        return;
+      }
+
+      addChatMessage('user', question);
+      input.value = '';
+
+      showTypingIndicator();
+      const sendBtn = document.getElementById('sendChatBtnWindow');
+      sendBtn.disabled = true;
+
+      try {
+        const weatherPayload = await buildWeatherContextForQuestion(question);
+        if (weatherPayload.error) {
+          removeTypingIndicator();
+          addChatMessage('ai', weatherPayload.error);
+          return;
+        }
+
+        const requestMessages = [
+          ...conversationHistory,
+          { role: "system", content: weatherPayload.context },
+          { role: "user", content: question }
+        ];
+
+        const response = await fetch(AI_API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${AI_API_KEY}`
+          },
+          body: JSON.stringify({
+            model: AI_MODEL,
+            messages: requestMessages,
+            temperature: 0.7,
+            max_tokens: 300
+          })
+        });
+
+        const data = await response.json();
+        removeTypingIndicator();
+
+        let reply = "抱歉，AI服务暂时无响应。";
+        if (data.choices && data.choices.length > 0) {
+          reply = data.choices[0].message.content;
+        } else if (data.error) {
+          reply = `❌ API错误: ${data.error.message || '未知错误'}`;
+        }
+
+        addChatMessage('ai', reply);
+        conversationHistory.push({ role: "user", content: question });
+        conversationHistory.push({ role: "assistant", content: reply });
+
+      } catch (error) {
+        removeTypingIndicator();
+        addChatMessage('ai', `网络错误: ${error.message} (请检查API地址/Key或网络)`);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    document.getElementById('chatInputWindow').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') sendUserMessage();
+    });
+    document.getElementById('searchInput').addEventListener('keypress', e => { if (e.key === 'Enter') searchRegion(); });
+
+    window.onload = initApp;
+  </script>
+</body>
+
+</html>

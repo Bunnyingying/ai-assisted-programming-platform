@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能天气App</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei"}
+    body{
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      background:linear-gradient(135deg,#74ebd5,#acb6e5);
+      transition:0.5s;
+    }
+    .app{
+      width:95%;max-width:900px;
+      background:rgba(255,255,255,0.2);
+      backdrop-filter:blur(15px);
+      border-radius:20px;
+      padding:25px;
+      color:#fff;
+      box-shadow:0 10px 30px rgba(0,0,0,0.2);
+    }
+    h1{text-align:center;margin-bottom:20px}
+    .search{
+      display:flex;gap:10px;margin-bottom:20px;
+    }
+    input{
+      flex:1;padding:12px;border:none;border-radius:8px;
+    }
+    button{
+      padding:12px;border:none;border-radius:8px;
+      background:#409eff;color:#fff;cursor:pointer;
+    }
+    button:hover{opacity:0.9}
+    .weather-main{
+      text-align:center;margin-bottom:20px;
+    }
+    .temp{
+      font-size:48px;font-weight:bold;
+    }
+    .forecast{
+      display:flex;gap:10px;overflow-x:auto;
+    }
+    .card{
+      min-width:120px;
+      background:rgba(255,255,255,0.2);
+      padding:10px;border-radius:10px;
+      text-align:center;
+    }
+    canvas{margin-top:20px}
+    .history{
+      margin-top:10px;
+      font-size:14px;
+    }
+    .history span{
+      margin-right:10px;cursor:pointer;
+      text-decoration:underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>🌤 智能天气App</h1>
+
+    <div class="search">
+      <input id="city" placeholder="输入城市">
+      <button onclick="search()">查询</button>
+      <button onclick="locate()">📍定位</button>
+    </div>
+
+    <div class="history" id="history"></div>
+
+    <div class="weather-main" id="main"></div>
+
+    <div class="forecast" id="forecast"></div>
+
+    <canvas id="chart"></canvas>
+  </div>
+
+<script>
+const KEY = "9cb435a41dc5b55237480908827c0b43";
+
+function saveHistory(city){
+  let h = JSON.parse(localStorage.getItem("his")||"[]");
+  if(!h.includes(city)) h.unshift(city);
+  h = h.slice(0,5);
+  localStorage.setItem("his",JSON.stringify(h));
+  renderHistory();
+}
+
+function renderHistory(){
+  let h = JSON.parse(localStorage.getItem("his")||"[]");
+  document.getElementById("history").innerHTML = h.map(c=>`<span onclick="getWeather('${c}')">${c}</span>`).join("");
+}
+
+async function search(){
+  let city = document.getElementById("city").value;
+  if(!city) return;
+  getWeather(city);
+}
+
+async function locate(){
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    let {latitude,longitude} = pos.coords;
+    let url = `https://restapi.amap.com/v3/geocode/regeo?location=${longitude},${latitude}&key=${KEY}`;
+    let res = await fetch(url);
+    let data = await res.json();
+    let city = data.regeocode.addressComponent.city;
+    getWeather(city);
+  })
+}
+
+async function getWeather(city){
+  document.getElementById("main").innerHTML="加载中...";
+  saveHistory(city);
+
+  let url = `https://restapi.amap.com/v3/weather/weatherInfo?city=${city}&key=${KEY}&extensions=all`;
+  let res = await fetch(url);
+  let data = await res.json();
+
+  let live = data.forecasts[0].casts[0];
+
+  document.getElementById("main").innerHTML = `
+    <h2>${city}</h2>
+    <div class="temp">${live.daytemp}°C</div>
+    <div>${live.dayweather}</div>
+  `;
+
+  let list = data.forecasts[0].casts;
+
+  document.getElementById("forecast").innerHTML = list.map(d=>`
+    <div class="card">
+      <div>${d.date}</div>
+      <div>${d.dayweather}</div>
+      <div>${d.nighttemp}~${d.daytemp}°C</div>
+    </div>
+  `).join("");
+
+  drawChart(list);
+}
+
+function drawChart(list){
+  let ctx = document.getElementById("chart");
+  let temps = list.map(d=>d.daytemp);
+  let dates = list.map(d=>d.date);
+
+  new Chart(ctx,{
+    type:"line",
+    data:{
+      labels:dates,
+      datasets:[{label:"温度",data:temps}]
+    }
+  })
+}
+
+renderHistory();
+</script>
+</body>
+</html>

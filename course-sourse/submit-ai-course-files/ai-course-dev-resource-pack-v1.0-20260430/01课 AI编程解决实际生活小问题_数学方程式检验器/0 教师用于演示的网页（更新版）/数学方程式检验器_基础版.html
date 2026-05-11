@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一元一次方程智能检验器</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            padding: 30px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .title {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .desc {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #34495e;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: #3498db;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .btn-solve {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .btn-check {
+            background-color: #2ecc71;
+            color: white;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .result-box {
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            line-height: 1.6;
+        }
+
+        .success {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+
+        .info {
+            background-color: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #bbdefb;
+        }
+
+        .step-box {
+            background-color: #fafafa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 30px;
+            border-left: 4px solid #ff9800;
+        }
+
+        .step-title {
+            color: #e65100;
+            margin-bottom: 15px;
+        }
+
+        .step-list {
+            padding-left: 20px;
+        }
+
+        .step-list li {
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">一元一次方程智能检验器</h1>
+    <p class="desc">支持格式：2x+3=7、5x-8=12、3x=15 等</p>
+
+    <div class="container">
+        <div class="input-group">
+            <label>请输入一元一次方程：</label>
+            <input type="text" id="equation" placeholder="例如：2x+3=7" value="2x+3=7">
+        </div>
+
+        <div class="input-group">
+            <label>请输入你计算的答案 x = </label>
+            <input type="text" id="userAnswer" placeholder="例如：2">
+        </div>
+
+        <div class="btn-group">
+            <button class="btn-solve" onclick="autoSolve()">方案一：自动计算结果</button>
+            <button class="btn-check" onclick="checkAnswer()">方案二：检验我的答案</button>
+        </div>
+
+        <div id="result" class="result-box"></div>
+
+        <!-- 核心执行步骤解析 -->
+        <div class="step-box">
+            <h3 class="step-title">📌 网页核心执行步骤（学习重点）</h3>
+            <ul class="step-list">
+                <li><strong>步骤1：获取输入</strong>：读取用户输入的方程和答案</li>
+                <li><strong>步骤2：格式验证</strong>：检查输入是否为合法的一元一次方程</li>
+                <li><strong>步骤3：解析方程</strong>：拆分等式左右两边、提取系数和常数项</li>
+                <li><strong>步骤4：计算求解</strong>：按照移项、合并同类项算出 x 真实值</li>
+                <li><strong>步骤5：答案校验</strong>：对比用户答案与真实答案，判断对错</li>
+                <li><strong>步骤6：错误分析</strong>：根据计算差值，智能判断错误类型</li>
+                <li><strong>步骤7：输出结果</strong>：把计算和分析结果展示在网页上</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 核心工具：解析一元一次方程，返回真实解
+        function solveEquation(equation) {
+            // 标准化格式：去除空格，统一小写
+            equation = equation.replace(/\s+/g, '').toLowerCase();
+            
+            // 分割等号左右两边
+            const [left, right] = equation.split('=');
+            if (!left || !right) return null;
+
+            // 解析表达式，返回 { x系数, 常数项 }
+            function parseExpr(expr) {
+                let xCoeff = 0; // x的系数
+                let constant = 0; // 常数项
+                
+                // 拆分项（支持+、-）
+                const terms = expr.match(/([+-]?[^+-]+)/g) || [];
+                
+                terms.forEach(term => {
+                    if (term.includes('x')) {
+                        // 处理x项：2x、x、-3x
+                        let num = term.replace('x', '');
+                        if (num === '' || num === '+') num = 1;
+                        if (num === '-') num = -1;
+                        xCoeff += parseFloat(num);
+                    } else if (term) {
+                        // 处理常数项
+                        constant += parseFloat(term);
+                    }
+                });
+                return { xCoeff, constant };
+            }
+
+            // 解析左右两边
+            const leftVal = parseExpr(left);
+            const rightVal = parseExpr(right);
+
+            // 移项公式：ax = b → x = b/a
+            const totalX = leftVal.xCoeff - rightVal.xCoeff;
+            const totalC = rightVal.constant - leftVal.constant;
+
+            if (totalX === 0) return null; // 无解/无数解
+            return (totalC / totalX).toFixed(2); // 保留2位小数
+        }
+
+        // 方案一：自动求解
+        function autoSolve() {
+            const eq = document.getElementById('equation').value;
+            const x = solveEquation(eq);
+            const result = document.getElementById('result');
+
+            if (x === null) {
+                result.className = 'result-box error';
+                result.innerHTML = '❌ 方程格式错误！请输入标准一元一次方程，如：2x+3=7';
+                return;
+            }
+
+            result.className = 'result-box success';
+            result.innerHTML = `✅ 计算完成<br>方程：${eq}<br>解得：<strong>x = ${x}</strong>`;
+        }
+
+        // 方案二：检验答案 + 错误分析
+        function checkAnswer() {
+            const eq = document.getElementById('equation').value;
+            const userInput = document.getElementById('userAnswer').value.trim();
+            const result = document.getElementById('result');
+
+            // 输入验证
+            if (!userInput || isNaN(parseFloat(userInput))) {
+                result.className = 'result-box error';
+                result.innerHTML = '❌ 请输入有效的数字答案！';
+                return;
+            }
+
+            const realX = parseFloat(solveEquation(eq));
+            const userX = parseFloat(userInput);
+
+            if (realX === null) {
+                result.className = 'result-box error';
+                result.innerHTML = '❌ 方程格式错误！';
+                return;
+            }
+
+            // 判断答案
+            if (Math.abs(userX - realX) < 0.01) {
+                result.className = 'result-box success';
+                result.innerHTML = `🎉 答案正确！<br>正确答案：x = ${realX.toFixed(2)}`;
+            } else {
+                // 智能错误分析
+                let errorMsg = '';
+                const diff = userX - realX;
+                const absDiff = Math.abs(diff);
+
+                if (absDiff > 10) {
+                    errorMsg = '数值差距过大，可能是方程理解错误或计算严重失误';
+                } else if (diff > 0) {
+                    errorMsg = '答案偏大，可能是移项时符号未变号/常数项计算错误';
+                } else {
+                    errorMsg = '答案偏小，可能是移项出错、系数计算错误';
+                }
+
+                result.className = 'result-box error';
+                result.innerHTML = `❌ 答案错误<br>你的答案：x = ${userX.toFixed(2)}<br>正确答案：x = ${realX.toFixed(2)}<br>🔍 错误分析：${errorMsg}`;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的每日作息规划（优化版）</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        .input-area {
+            margin-bottom: 20px;
+            padding: 20px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .input-group {
+            margin-bottom: 10px;
+        }
+        label {
+            display: inline-block;
+            width: 80px;
+            font-weight: 500;
+        }
+        input, select {
+            padding: 8px;
+            margin-right: 10px;
+            width: 200px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 8px 20px;
+            margin-right: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .add-btn {
+            background-color: #4285f4;
+            color: white;
+        }
+        .add-btn:hover {
+            background-color: #3367d6;
+        }
+        .clear-btn {
+            background-color: #ea4335;
+            color: white;
+        }
+        .clear-btn:hover {
+            background-color: #d93025;
+        }
+        .show-area {
+            padding: 20px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+        .schedule-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        /* 不同分类的样式区分 */
+        .study {
+            background-color: #e8f0fe;
+            border-left: 4px solid #4285f4;
+        }
+        .rest {
+            background-color: #e8f5e9;
+            border-left: 4px solid #34a853;
+        }
+        .entertainment {
+            background-color: #fef7e0;
+            border-left: 4px solid #fbbc05;
+        }
+        .reminder {
+            font-size: 12px;
+            color: #ea4335;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <h1>我的每日作息规划</h1>
+    
+    <!-- 输入区域（优化版） -->
+    <div class="input-area">
+        <div class="input-group">
+            <label>时间段：</label>
+            <input type="text" id="timeInput" placeholder="例如：8:00-9:00">
+        </div>
+        <div class="input-group">
+            <label>事项：</label>
+            <input type="text" id="thingInput" placeholder="例如：晨读英语">
+        </div>
+        <div class="input-group">
+            <label>分类：</label>
+            <select id="typeSelect">
+                <option value="study">学习</option>
+                <option value="rest">休息</option>
+                <option value="entertainment">娱乐</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>提醒：</label>
+            <input type="checkbox" id="reminderCheck">
+            <span>需要时间提醒</span>
+        </div>
+        <button class="add-btn" onclick="addSchedule()">添加作息</button>
+        <button class="clear-btn" onclick="clearAll()">一键清空</button>
+    </div>
+    
+    <!-- 展示区域（优化版） -->
+    <div class="show-area">
+        <h3>今日作息列表</h3>
+        <div id="scheduleList"></div>
+    </div>
+
+    <script>
+        // 存储所有作息数据（数组）
+        let scheduleData = [];
+
+        // 添加作息函数（优化版）
+        function addSchedule() {
+            // 1. 获取所有输入内容
+            const time = document.getElementById('timeInput').value.trim();
+            const thing = document.getElementById('thingInput').value.trim();
+            const type = document.getElementById('typeSelect').value;
+            const needReminder = document.getElementById('reminderCheck').checked;
+            
+            // 2. 校验输入
+            if (!time || !thing) {
+                alert('时间段和事项不能为空！');
+                return;
+            }
+            
+            // 3. 组装数据并存储
+            const scheduleItem = {
+                time: time,
+                thing: thing,
+                type: type,
+                reminder: needReminder
+            };
+            scheduleData.push(scheduleItem);
+            
+            // 4. 渲染展示区域
+            renderScheduleList();
+            
+            // 5. 清空输入框/重置复选框
+            document.getElementById('timeInput').value = '';
+            document.getElementById('thingInput').value = '';
+            document.getElementById('reminderCheck').checked = false;
+        }
+
+        // 渲染作息列表（核心：把存储的数据展示到页面）
+        function renderScheduleList() {
+            const listContainer = document.getElementById('scheduleList');
+            // 清空原有内容
+            listContainer.innerHTML = '';
+            
+            // 遍历数据，逐个创建元素
+            scheduleData.forEach((item, index) => {
+                const itemElement = document.createElement('div');
+                // 根据分类添加样式类
+                itemElement.className = `schedule-item ${item.type}`;
+                
+                // 拼接内容（含提醒标注）
+                let reminderText = item.reminder ? '<span class="reminder">[需提醒]</span>' : '';
+                let typeText = '';
+                switch(item.type) {
+                    case 'study': typeText = '[学习]'; break;
+                    case 'rest': typeText = '[休息]'; break;
+                    case 'entertainment': typeText = '[娱乐]'; break;
+                }
+                
+                itemElement.innerHTML = `
+                    <span><strong>${item.time}</strong> ${typeText} ${item.thing}</span>
+                    ${reminderText}
+                `;
+                
+                listContainer.appendChild(itemElement);
+            });
+        }
+
+        // 一键清空函数
+        function clearAll() {
+            if (confirm('确定要清空所有作息记录吗？')) {
+                // 清空存储的数组
+                scheduleData = [];
+                // 重新渲染（清空展示区）
+                renderScheduleList();
+            }
+        }
+    </script>
+</body>
+</html>

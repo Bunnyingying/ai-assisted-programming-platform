@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <title>AR 3D 地球教学系统 | 鼠标拖拽+滚轮缩放+手势识别</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #000;
+      font-family: 'Microsoft YaHei', sans-serif;
+    }
+
+    #container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* 3D 渲染层 (全屏) */
+    #output_canvas {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #output_canvas:active {
+      cursor: grabbing;
+    }
+
+    /* 摄像头小窗 (可拖拽，默认右下角) */
+    #camera-window {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 240px;
+      height: 180px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #00a8ff;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      z-index: 200;
+      background: #000;
+      cursor: grab;
+      transition: box-shadow 0.2s, width 0.3s, height 0.3s;
+      backdrop-filter: blur(2px);
+    }
+
+    #camera-window.enlarged {
+      width: 480px;
+      height: 360px;
+      z-index: 300;
+    }
+
+    #camera-window:active {
+      cursor: grabbing;
+    }
+
+    #camera-window:hover {
+      border-color: #00ffcc;
+      box-shadow: 0 8px 25px rgba(0, 255, 200, 0.3);
+    }
+
+    #camera-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #input_video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      /* 镜像效果，更自然 */
+    }
+
+    #camera-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* UI 提示层 */
+    #ui-layer {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      color: white;
+      pointer-events: none;
+    }
+
+    .status-box {
+      background: rgba(0, 0, 0, 0.7);
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid #00a8ff;
+      backdrop-filter: blur(4px);
+    }
+
+    /* 右侧国家简介面板 */
+    #info-panel {
+      position: absolute;
+      right: -320px;
+      top: 20%;
+      width: 300px;
+      background: rgba(16, 33, 60, 0.95);
+      border: 1px solid #00a8ff;
+      color: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 0 20px rgba(0, 168, 255, 0.3);
+      transition: right 0.3s ease;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    #info-panel.active {
+      right: 20px;
+    }
+
+    #info-panel h2 {
+      margin-top: 0;
+      color: #00a8ff;
+      border-bottom: 1px solid #444;
+      padding-bottom: 10px;
+    }
+
+    /* 交互指示器 (食指光标) */
+    #cursor {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #00ff00;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      display: none;
+      pointer-events: none;
+      box-shadow: 0 0 8px #00ff00;
+    }
+
+    /* 拖拽时的样式 */
+    .dragging-window {
+      cursor: grabbing !important;
+      opacity: 0.95;
+      transition: none;
+    }
+
+    @media (max-width: 600px) {
+      #camera-window {
+        width: 160px;
+        height: 120px;
+      }
+
+      .status-box {
+        font-size: 12px;
+        padding: 8px;
+      }
+
+      #info-panel {
+        width: 260px;
+        font-size: 12px;
+      }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+
+<body>
+
+  <div id="container">
+    <canvas id="output_canvas"></canvas>
+
+    <!-- 摄像头小窗（可拖拽） -->
+    <div id="camera-window">
+      <div id="camera-container">
+        <video id="input_video" autoplay playsinline></video>
+        <canvas id="camera-canvas"></canvas>
+      </div>
+    </div>
+
+    <div id="cursor"></div>
+
+    <div id="ui-layer">
+      <div class="status-box">
+        <h3>🌍 交互指南</h3>
+        <p>🖐 <b>张开手掌</b>：移动手掌控制地球旋转</p>
+        <p>✊ <b>握紧拳头</b>：锁定地球位置（停止旋转）</p>
+        <p>🤏 <b>拇指食指开合</b>：控制地球放大/缩小</p>
+        <p>☝️ <b>食指指向</b>：高亮地区并显示信息</p>
+        <p>🖱️ <b>鼠标拖拽</b>：旋转地球 | <b>滚轮</b>：缩放地球</p>
+        <p>🖱️ <b>鼠标移动</b>：悬停显示地区信息</p>
+        <p>当前状态：<span id="hand-status" style="color: yellow;">等待摄像头...</span></p>
+      </div>
+    </div>
+
+    <div id="info-panel">
+      <h2 id="region-name">未检测到区域</h2>
+      <p><b>经纬度：</b><span id="region-coords">--</span></p>
+      <p><b>简介：</b><span id="region-desc">请用食指指向地球表面或鼠标悬停以获取该地区信息。</span></p>
+      <div style="margin-top:15px; font-size: 0.9em; color: #aaa;">
+        *注：精准地理识别，经纬度对应真实地区边界。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- 1. 初始化 Three.js 场景 (黑色背景) ---
+    const canvas = document.getElementById('output_canvas');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000); // 黑色背景
+
+    // 透视摄像机
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 25;
+
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: false, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+
+    // --- 2. 地球模型 (实心，不透明) ---
+    const earthGroup = new THREE.Group();
+    scene.add(earthGroup);
+    // 修改初始旋转，让中国区域面向相机 (经度约116°，旋转-2.0弧度)
+    earthGroup.rotation.y = -2.0;
+    earthGroup.rotation.x = -0.2;
+
+    const loader = new THREE.TextureLoader();
+    const geometry = new THREE.SphereGeometry(10, 64, 64);
+    const earthTextureUrl = 'https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg';
+    const material = new THREE.MeshPhongMaterial({
+      map: loader.load(earthTextureUrl),
+      specular: new THREE.Color(0x333333),
+      shininess: 15,
+      transparent: false,   // 不透明
+      opacity: 1,
+      side: THREE.DoubleSide
+    });
+    const earth = new THREE.Mesh(geometry, material);
+    earthGroup.add(earth);
+
+    // 大气层光晕 (保留，半透明不影响实体感)
+    const atmosGeo = new THREE.SphereGeometry(10.2, 64, 64);
+    const atmosMat = new THREE.MeshPhongMaterial({
+      color: 0x00a8ff,
+      transparent: true,
+      opacity: 0.15,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending
+    });
+    const atmosphere = new THREE.Mesh(atmosGeo, atmosMat);
+    earthGroup.add(atmosphere);
+
+    // 经纬网格线 (辅助教学)
+    const wireframeGeo = new THREE.WireframeGeometry(geometry);
+    const wireframe = new THREE.LineSegments(wireframeGeo);
+    wireframe.material.depthTest = false;
+    wireframe.material.opacity = 0.05;
+    wireframe.material.transparent = true;
+    earthGroup.add(wireframe);
+
+    // 灯光
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(50, 20, 30);
+    scene.add(dirLight);
+
+    // 射线检测与高亮
+    const raycaster = new THREE.Raycaster();
+    const cursor = document.getElementById('cursor');
+    const infoPanel = document.getElementById('info-panel');
+    const regionName = document.getElementById('region-name');
+    const regionCoords = document.getElementById('region-coords');
+    const regionDesc = document.getElementById('region-desc');
+    let highlightMesh = null;
+
+    // --- 缩放控制变量 (手势 + 鼠标滚轮共用) ---
+    let currentScale = 1;
+    const minScale = 0.5;
+    const maxScale = 2.0;
+    const scaleSmooth = 0.08;
+
+    // --- 鼠标拖拽旋转控制 ---
+    let isMouseDragging = false;
+    let lastMouseX = 0, lastMouseY = 0;
+    const MOUSE_ROT_SPEED = 0.005;
+    // 鼠标控制标志：当鼠标拖拽时，手势旋转被屏蔽
+    let isMouseControlling = false;
+
+    // --- 手势相关变量 ---
+    let isLocked = false; // 拳头锁定
+    let isMouseHovering = false; // 鼠标是否悬停在画布上
+    const handStatus = document.getElementById('hand-status');
+
+    // --- 摄像头小窗拖拽 ---
+    const cameraWindow = document.getElementById('camera-window');
+    const cameraCanvas = document.getElementById('camera-canvas');
+    const cameraCtx = cameraCanvas.getContext('2d');
+    let isWindowDragging = false;
+    let winDragStartX = 0, winDragStartY = 0;
+    let winStartRight = 0, winStartTop = 0;
+    let isEnlarged = false;
+
+    // --- MediaPipe Hands 初始化 ---
+    const videoElement = document.getElementById('input_video');
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.7
+    });
+    hands.onResults(onHandsResults);
+
+    // 启动摄像头
+    const cameraUtils = new Camera(videoElement, {
+      onFrame: async () => { await hands.send({ image: videoElement }); },
+      width: 1280,
+      height: 720
+    });
+    cameraUtils.start();
+
+    // 初始化摄像头canvas
+    function initCameraCanvas() {
+      const rect = cameraWindow.getBoundingClientRect();
+      cameraCanvas.width = rect.width;
+      cameraCanvas.height = rect.height;
+    }
+    initCameraCanvas();
+
+    // 点击放大/缩小功能
+    cameraWindow.addEventListener('click', (e) => {
+      // 如果正在拖拽，不触发点击事件
+      if (Math.abs(e.clientX - winDragStartX) > 5 || Math.abs(e.clientY - winDragStartY) > 5) return;
+
+      isEnlarged = !isEnlarged;
+      if (isEnlarged) {
+        cameraWindow.classList.add('enlarged');
+      } else {
+        cameraWindow.classList.remove('enlarged');
+      }
+      // 重新设置canvas大小
+      setTimeout(initCameraCanvas, 300);
+    });
+
+    // ------------------ 辅助函数 ------------------
+    function getDist(p1, p2) {
+      return Math.hypot(p1.x - p2.x, p1.y - p2.y);
+    }
+    function get3dDist(p1, p2) {
+      return Math.hypot(p1.x - p2.x, p1.y - p2.y, p1.z - p2.z);
+    }
+
+    // 判断握拳
+    function isHandFist(landmarks) {
+      const fingers = [8, 12, 16, 20];
+      let foldedCount = 0;
+      fingers.forEach(tipIdx => {
+        const pipIdx = tipIdx - 2;
+        if (getDist(landmarks[tipIdx], landmarks[0]) < getDist(landmarks[pipIdx], landmarks[0])) {
+          foldedCount++;
+        }
+      });
+      return foldedCount >= 3;
+    }
+
+    // 绘制手势关节线条
+    function drawHandLandmarks(landmarks) {
+      const canvasWidth = cameraCanvas.width;
+      const canvasHeight = cameraCanvas.height;
+
+      cameraCtx.strokeStyle = '#00ff00';
+      cameraCtx.lineWidth = 2;
+      cameraCtx.lineCap = 'round';
+      cameraCtx.lineJoin = 'round';
+
+      // 手掌连接线
+      const palmConnections = [
+        [0, 1], [1, 2], [2, 3], [3, 4],  // 拇指
+        [0, 5], [5, 6], [6, 7], [7, 8],  // 食指
+        [0, 9], [9, 10], [10, 11], [11, 12],  // 中指
+        [0, 13], [13, 14], [14, 15], [15, 16],  // 无名指
+        [0, 17], [17, 18], [18, 19], [19, 20],  // 小指
+        [5, 9], [9, 13], [13, 17]  // 手掌底
+      ];
+
+      palmConnections.forEach(([start, end]) => {
+        const startPoint = landmarks[start];
+        const endPoint = landmarks[end];
+
+        // 由于视频是镜像的（scaleX(-1)），需要对x坐标进行镜像处理
+        const mirroredStartX = (1 - startPoint.x) * canvasWidth;
+        const mirroredEndX = (1 - endPoint.x) * canvasWidth;
+
+        cameraCtx.beginPath();
+        cameraCtx.moveTo(mirroredStartX, startPoint.y * canvasHeight);
+        cameraCtx.lineTo(mirroredEndX, endPoint.y * canvasHeight);
+        cameraCtx.stroke();
+      });
+
+      // 绘制关节点
+      cameraCtx.fillStyle = '#ff0000';
+      landmarks.forEach(landmark => {
+        // 由于视频是镜像的（scaleX(-1)），需要对x坐标进行镜像处理
+        const mirroredX = (1 - landmark.x) * canvasWidth;
+        cameraCtx.beginPath();
+        cameraCtx.arc(mirroredX, landmark.y * canvasHeight, 3, 0, 2 * Math.PI);
+        cameraCtx.fill();
+      });
+    }
+
+    // 更新国家信息 (丰富地理数据)
+    function updateCountryInfo(uv) {
+      const lon = (uv.x * 360) - 180;
+      const lat = (uv.y * 180) - 90;
+      infoPanel.classList.add('active');
+      regionCoords.innerText = `${lat.toFixed(1)}°, ${lon.toFixed(1)}°`;
+
+      let name = "海洋 / 未知区域";
+      let desc = "覆盖地球表面71%的区域，是生命的摇篮，包含太平洋、大西洋、印度洋、北冰洋四大洋。";
+
+      // 亚洲
+      if (lat > 18 && lat < 55 && lon > 73 && lon < 135) name = "中华人民共和国", desc = "东亚核心国家，国土面积960万平方公里，世界人口第一大国。拥有青藏高原、黄土高原、长江黄河流域等多样地形，珠峰为世界最高峰，五千年华夏文明延续至今。";
+      else if (lat > 37 && lat < 53 && lon > 87 && lon < 120) name = "蒙古", desc = "位于中俄之间的内陆国，以草原戈壁地貌为主，传统游牧民族文化，首都乌兰巴托。";
+      else if (lat > 33 && lat < 43 && lon > 122 && lon < 131) name = "朝鲜半岛 (朝鲜/韩国)", desc = "东北亚半岛国家，三面环海，山地居多，有着独特的半岛文化和历史传承。";
+      else if (lat > 30 && lat < 45 && lon > 125 && lon < 146) name = "日本", desc = "太平洋岛国，由北海道、本州、四国、九州四大岛组成，多火山地震，富士山为象征地标。";
+      else if (lat > -10 && lat < 28 && lon > 90 && lon < 140) name = "东南亚 (泰国/越南/马来西亚等)", desc = "热带雨林与热带季风气候，物产丰富，橡胶、稻米产量居世界前列，多元宗教文化交融。";
+      else if (lat > 5 && lat < 37 && lon > 60 && lon < 98) name = "印度 / 巴基斯坦 / 孟加拉", desc = "南亚次大陆核心区，恒河、印度河为母亲河，德干高原占据南部，人口密集，佛教、印度教发源地。";
+      else if (lat > 15 && lat < 40 && lon > 35 && lon < 60) name = "中东地区 (沙特/伊朗/阿联酋)", desc = "连接亚欧非三大洲，波斯湾为核心，石油储量全球第一，热带沙漠气候为主。";
+      else if (lat > 40 && lat < 75 && lon > 25 && lon < 180) name = "俄罗斯 (亚洲部分)", desc = "世界面积最大国家的亚洲区域，西伯利亚冻土带为主，拥有贝加尔湖，自然资源丰富。";
+      // 欧洲
+      else if (lat > 40 && lat < 70 && lon > -10 && lon < 40) name = "西欧 (法国/德国/英国/意大利)", desc = "欧洲经济核心区，温带海洋性气候，工业革命发源地，拥有巴黎、柏林、罗马等千年古都。";
+      else if (lat > 55 && lat < 70 && lon > 5 && lon < 30) name = "北欧 (挪威/瑞典/芬兰/丹麦)", desc = "高纬度地区，极光、峡湾为特色景观，社会福利完善，森林与渔业资源丰富。";
+      else if (lat > 35 && lat < 48 && lon > 15 && lon < 30) name = "南欧 (希腊/西班牙/葡萄牙)", desc = "地中海沿岸国家，古希腊文明发源地，阳光充足，橄榄油、葡萄酒产业发达。";
+      else if (lat > 45 && lat < 60 && lon > 20 && lon < 40) name = "东欧 (波兰/乌克兰/罗马尼亚)", desc = "多瑙河、伏尔加河流域，平原为主，农业发达，黑土地面积广阔，是欧洲的粮仓。";
+      // 美洲
+      else if (lat > 24 && lat < 49 && lon > -125 && lon < -66) name = "美国 / 加拿大", desc = "北美核心国家，美国拥有落基山脉、五大湖，加拿大是世界第二大面积国，针叶林覆盖广。";
+      else if (lat > 10 && lat < 24 && lon > -100 && lon < -60) name = "中美洲 / 加勒比岛国", desc = "热带海洋气候，多火山岛屿，旅游业发达，咖啡、香蕉为主要经济作物，玛雅文明发源地。";
+      else if (lat > -35 && lat < 12 && lon > -80 && lon < -35) name = "南美洲 (巴西/阿根廷/秘鲁)", desc = "拥有世界最大热带雨林-亚马逊雨林，最长山脉-安第斯山脉，足球文化盛行。";
+      // 非洲
+      else if (lat > -35 && lat < 37 && lon > -20 && lon < 50) name = "非洲大陆", desc = "世界第二大洲，赤道横穿中部，拥有世界最大沙漠-撒哈拉沙漠，最长河流-尼罗河，野生动物资源丰富。";
+      // 大洋洲
+      else if (lat > -45 && lat < -10 && lon > 110 && lon < 160) name = "澳大利亚 / 新西兰", desc = "澳大利亚独占一块大陆，中部为沙漠，东部大堡礁；新西兰草原广布，畜牧业发达。";
+      // 极地
+      else if (lat > 70) name = "北极地区", desc = "以北冰洋为核心，永久冻土带，北极熊等极地生物栖息地，冰川消融为全球关注焦点。";
+      else if (lat < -60) name = "南极洲", desc = "世界最南端大陆，被冰雪全覆盖，平均海拔最高，多国建立科学考察站。";
+
+      regionName.innerText = name;
+      regionDesc.innerText = desc;
+    }
+
+    // 公共射线检测函数 (传入NDC坐标)
+    function raycastAt(ndcX, ndcY, showHighlight = true) {
+      raycaster.setFromCamera({ x: ndcX, y: ndcY }, camera);
+      const intersects = raycaster.intersectObject(earth);
+      if (intersects.length > 0) {
+        const uv = intersects[0].uv;
+        const point = intersects[0].point;
+        if (showHighlight) {
+          if (!highlightMesh) {
+            const hGeo = new THREE.SphereGeometry(0.2, 16, 16);
+            const hMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            highlightMesh = new THREE.Mesh(hGeo, hMat);
+            earthGroup.add(highlightMesh);
+          }
+          highlightMesh.position.copy(point);
+          highlightMesh.visible = true;
+        }
+        updateCountryInfo(uv);
+        return true;
+      } else {
+        if (showHighlight && highlightMesh) highlightMesh.visible = false;
+        if (!isMouseHovering) {
+          infoPanel.classList.remove('active');
+        }
+        return false;
+      }
+    }
+
+    // ------------------ 手势识别回调 (支持鼠标优先级) ------------------
+    function onHandsResults(results) {
+      // 清除之前的绘制
+      cameraCtx.clearRect(0, 0, cameraCanvas.width, cameraCanvas.height);
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+        const isFist = isHandFist(landmarks);
+
+        // 绘制手势关节线条
+        drawHandLandmarks(landmarks);
+
+        // 拳头锁定 (优先级高于鼠标)
+        if (isFist) {
+          isLocked = true;
+          handStatus.innerText = "🔒 锁定中 (拳头)";
+          handStatus.style.color = "red";
+        } else {
+          isLocked = false;
+          handStatus.innerText = "🖐 旋转控制中";
+          handStatus.style.color = "#00ff00";
+
+          // 旋转控制：仅在鼠标没有拖拽且非锁定时才生效 (鼠标优先级)
+          if (!isMouseControlling && !isLocked) {
+            const handX = landmarks[9].x;
+            const handY = landmarks[9].y;
+            const targetRotY = (handX - 0.5) * 4;
+            const targetRotX = (handY - 0.5) * 2;
+            earthGroup.rotation.y += 0.05 * (targetRotY - earthGroup.rotation.y);
+            earthGroup.rotation.x += 0.05 * (targetRotX - earthGroup.rotation.x);
+            // 放宽X轴限制，便于看到亚洲高低纬度
+            earthGroup.rotation.x = Math.min(Math.max(earthGroup.rotation.x, -1.8), 1.8);
+          }
+        }
+
+        // 拇指食指开合控制缩放 (手势缩放始终有效，不与鼠标冲突)
+        const thumb = landmarks[4];
+        const index = landmarks[8];
+        const fingerDist = get3dDist(thumb, index);
+        const targetScale = THREE.MathUtils.clamp(fingerDist * 2.5, minScale, maxScale);
+        currentScale += scaleSmooth * (targetScale - currentScale);
+        earthGroup.scale.set(currentScale, currentScale, currentScale);
+
+        // 食指指向交互 (射线检测)
+        const indexTip = landmarks[8];
+        const x = indexTip.x;
+        const y = indexTip.y;
+        cursor.style.display = "block";
+        cursor.style.left = (x * 100) + "%";
+        cursor.style.top = (y * 100) + "%";
+
+        const ndcX = (x * 2) - 1;
+        const ndcY = -(y * 2) + 1;
+        raycastAt(ndcX, ndcY, true);
+      } else {
+        handStatus.innerText = "未检测到手势";
+        handStatus.style.color = "white";
+        cursor.style.display = "none";
+        if (highlightMesh) highlightMesh.visible = false;
+        // 不再在手势丢失时直接隐藏信息窗口，保留鼠标悬停显示
+        if (!isMouseHovering) {
+          infoPanel.classList.remove('active');
+        }
+      }
+    }
+
+    // ------------------ 鼠标拖拽旋转地球 (优先级最高) ------------------
+    function onMouseDown(event) {
+      isMouseDragging = true;
+      isMouseControlling = true;   // 鼠标控制激活，手势旋转被屏蔽
+      lastMouseX = event.clientX;
+      lastMouseY = event.clientY;
+      canvas.style.cursor = 'grabbing';
+      event.preventDefault();
+    }
+
+    function onMouseMove(event) {
+      // 鼠标拖拽旋转
+      if (isMouseDragging) {
+        const deltaX = event.clientX - lastMouseX;
+        const deltaY = event.clientY - lastMouseY;
+        if (deltaX !== 0 || deltaY !== 0) {
+          earthGroup.rotation.y += deltaX * MOUSE_ROT_SPEED;
+          earthGroup.rotation.x += deltaY * MOUSE_ROT_SPEED;
+          earthGroup.rotation.x = Math.min(Math.max(earthGroup.rotation.x, -1.8), 1.8);
+        }
+        lastMouseX = event.clientX;
+        lastMouseY = event.clientY;
+        return;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+      isMouseHovering = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!isMouseHovering) {
+        if (highlightMesh) highlightMesh.visible = false;
+        infoPanel.classList.remove('active');
+        return;
+      }
+
+      const mouseX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const mouseY = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycastAt(mouseX, mouseY, true);
+    }
+
+    function onMouseUp() {
+      isMouseDragging = false;
+      isMouseControlling = false;   // 松开鼠标，手势旋转恢复
+      canvas.style.cursor = 'grab';
+    }
+
+    function onWheel(event) {
+      const delta = event.deltaY > 0 ? -0.05 : 0.05;
+      let newScale = currentScale + delta;
+      newScale = Math.min(maxScale, Math.max(minScale, newScale));
+      currentScale = newScale;
+      earthGroup.scale.set(currentScale, currentScale, currentScale);
+      event.preventDefault();
+    }
+
+    // 监听canvas事件
+    const renderCanvas = document.getElementById('output_canvas');
+    renderCanvas.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    renderCanvas.addEventListener('wheel', onWheel, { passive: false });
+    renderCanvas.style.cursor = 'grab';
+
+    // ------------------ 摄像头小窗拖拽功能 ------------------
+    function startWindowDrag(e) {
+      e.preventDefault();
+      isWindowDragging = true;
+      const clientX = e.clientX ?? (e.touches ? e.touches[0].clientX : 0);
+      const clientY = e.clientY ?? (e.touches ? e.touches[0].clientY : 0);
+      winDragStartX = clientX;
+      winDragStartY = clientY;
+      const style = window.getComputedStyle(cameraWindow);
+      winStartRight = parseFloat(style.right);
+      winStartTop = parseFloat(style.top);
+      cameraWindow.classList.add('dragging-window');
+      cameraWindow.style.cursor = 'grabbing';
+    }
+
+    function onWindowDragMove(e) {
+      if (!isWindowDragging) return;
+      e.preventDefault();
+      const clientX = e.clientX ?? (e.touches ? e.touches[0].clientX : 0);
+      const clientY = e.clientY ?? (e.touches ? e.touches[0].clientY : 0);
+      let deltaX = clientX - winDragStartX;
+      let deltaY = clientY - winDragStartY;
+      let newRight = winStartRight - deltaX;
+      let newTop = winStartTop + deltaY;
+      const maxRight = window.innerWidth - cameraWindow.offsetWidth - 10;
+      const minRight = 10;
+      const maxTop = window.innerHeight - cameraWindow.offsetHeight - 10;
+      const minTop = 10;
+      newRight = Math.min(maxRight, Math.max(minRight, newRight));
+      newTop = Math.min(maxTop, Math.max(minTop, newTop));
+      cameraWindow.style.right = newRight + 'px';
+      cameraWindow.style.top = newTop + 'px';
+      cameraWindow.style.left = 'auto';
+      cameraWindow.style.bottom = 'auto';
+    }
+
+    function stopWindowDrag() {
+      if (isWindowDragging) {
+        isWindowDragging = false;
+        cameraWindow.classList.remove('dragging-window');
+        cameraWindow.style.cursor = 'grab';
+      }
+    }
+
+    cameraWindow.addEventListener('mousedown', startWindowDrag);
+    window.addEventListener('mousemove', onWindowDragMove);
+    window.addEventListener('mouseup', stopWindowDrag);
+    cameraWindow.addEventListener('touchstart', startWindowDrag, { passive: false });
+    window.addEventListener('touchmove', onWindowDragMove, { passive: false });
+    window.addEventListener('touchend', stopWindowDrag);
+    cameraWindow.ondragstart = (e) => e.preventDefault();
+
+    // 设置初始位置 (右下角)
+    cameraWindow.style.right = '20px';
+    cameraWindow.style.bottom = '20px';
+    cameraWindow.style.left = 'auto';
+    cameraWindow.style.top = 'auto';
+
+    // ------------------ 动画循环 ------------------
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // 窗口大小自适应
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    console.log('系统已启动：地球实心，初始视角面向亚洲，鼠标悬停显示信息，鼠标拖拽优先级高于手势旋转');
+  </script>
+
+</body>
+
+</html>

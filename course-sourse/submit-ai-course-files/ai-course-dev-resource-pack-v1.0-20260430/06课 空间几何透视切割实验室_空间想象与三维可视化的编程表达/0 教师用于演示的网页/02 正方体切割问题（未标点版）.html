@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>空间几何透视切割实验室 · 三平面切割</title>
+    <!-- 引入 GSAP 实现平滑相机动画 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+        }
+        /* 深色科技感背景 */
+        .sidebar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 300px;
+            height: 100vh;
+            background: rgba(20, 25, 35, 0.75);
+            backdrop-filter: blur(16px);
+            border-right: 1px solid rgba(80, 140, 220, 0.25);
+            color: #e0e8ff;
+            z-index: 20;
+            padding: 24px 18px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            overflow-y: auto;
+            pointer-events: auto;
+            box-shadow: 8px 0 25px rgba(0,0,0,0.5);
+            font-size: 14px;
+        }
+        .sidebar h2 {
+            margin: 0 0 8px 0;
+            font-size: 1.6rem;
+            font-weight: 500;
+            letter-spacing: 2px;
+            color: #7ec8ff;
+            text-shadow: 0 0 12px #2a6f9c;
+            text-align: center;
+            border-bottom: 1px solid #3a5f7a;
+            padding-bottom: 12px;
+        }
+        .subtitle {
+            text-align: center;
+            margin-top: -5px;
+            margin-bottom: 5px;
+            color: #b0c6e0;
+            font-size: 0.9rem;
+        }
+        .section-title {
+            font-size: 1rem;
+            margin: 8px 0 6px;
+            color: #aad0ff;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-left: 4px solid #3d9dff;
+            padding-left: 12px;
+        }
+        .coord-panel {
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 16px;
+            padding: 15px 12px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #2e4b6e;
+        }
+        .point-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 14px;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .point-label {
+            width: 30px;
+            font-weight: bold;
+            color: #ffb86b;
+            font-size: 1.1rem;
+        }
+        .coord-input {
+            display: flex;
+            gap: 5px;
+            flex: 1;
+        }
+        .coord-input input {
+            width: 70px;
+            background: #1a2635;
+            border: 1px solid #3e6182;
+            color: #f0f6ff;
+            padding: 8px 5px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: 500;
+            outline: none;
+            transition: 0.2s;
+        }
+        .coord-input input:focus {
+            border-color: #6eb5ff;
+            box-shadow: 0 0 12px #1e4f8a;
+        }
+        .coord-input input::placeholder {
+            color: #7f95b0;
+            font-size: 0.7rem;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        .btn {
+            background: #1e3b5a;
+            border: 1px solid #3f7fb0;
+            color: #e3f0ff;
+            padding: 10px 12px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            flex: 1 0 calc(50% - 10px);
+            text-align: center;
+            transition: all 0.2s;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            letter-spacing: 0.5px;
+        }
+        .btn-primary {
+            background: #0a6eb4;
+            border-color: #7ac4ff;
+            color: white;
+            box-shadow: 0 0 15px #0077ff66;
+            flex: 1 0 100%;
+        }
+        .btn:hover {
+            background: #2b6290;
+            border-color: #9cc9ff;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 12px #00000040;
+        }
+        .btn-primary:hover {
+            background: #1f8de0;
+        }
+        .view-buttons {
+            display: flex;
+            gap: 6px;
+            justify-content: space-between;
+        }
+        .view-buttons .btn {
+            flex: 1;
+            padding: 8px 0;
+            font-size: 0.8rem;
+        }
+        .result-card {
+            background: #0f1a24c0;
+            border-radius: 20px;
+            padding: 14px 16px;
+            border: 1px solid #2c6280;
+            backdrop-filter: blur(8px);
+            margin-top: 8px;
+        }
+        .shape-name {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #ffd966;
+            text-align: center;
+            text-shadow: 0 0 15px #ffa500;
+            margin: 5px 0;
+        }
+        .legend-note {
+            font-size: 0.75rem;
+            color: #aabed0;
+            border-top: 1px solid #345;
+            padding-top: 12px;
+            margin-top: 8px;
+        }
+        .axis-badge {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 4px;
+            margin-right: 6px;
+        }
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 300px;
+            right: 0;
+            bottom: 0;
+            background: #0b1119;
+            overflow: hidden;
+        }
+        /* 滚动条 */
+        .sidebar::-webkit-scrollbar { width: 5px; }
+        .sidebar::-webkit-scrollbar-track { background: #101a24; }
+        .sidebar::-webkit-scrollbar-thumb { background: #3f6b9c; border-radius: 10px; }
+        @media (max-width: 700px) {
+            .sidebar { width: 260px; padding: 16px; }
+            #canvas-container { left: 260px; }
+        }
+        .status-tip {
+            color: #9cc;
+            font-size: 0.8rem;
+        }
+        .coordinate-hint {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4px;
+            color: #7e9fc7;
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h2>✧ 透视切割实验室 ✧</h2>
+        <div class="subtitle">三点定平面 · 实时截面分析</div>
+        
+        <div class="coord-panel">
+            <div class="section-title">📐 切割平面定义 (三点)</div>
+            <div class="coordinate-hint">
+                <span>范围建议: -1.0 ~ 1.0</span>
+                <span>立方体边长=2</span>
+            </div>
+            <!-- 点 A -->
+            <div class="point-group">
+                <span class="point-label">A</span>
+                <div class="coord-input">
+                    <input type="number" id="ax" value="0.65" step="0.05" placeholder="X"> 
+                    <input type="number" id="ay" value="0.30" step="0.05" placeholder="Y"> 
+                    <input type="number" id="az" value="0.40" step="0.05" placeholder="Z">
+                </div>
+            </div>
+            <!-- 点 B -->
+            <div class="point-group">
+                <span class="point-label">B</span>
+                <div class="coord-input">
+                    <input type="number" id="bx" value="-0.40" step="0.05" placeholder="X"> 
+                    <input type="number" id="by" value="0.75" step="0.05" placeholder="Y"> 
+                    <input type="number" id="bz" value="-0.20" step="0.05" placeholder="Z">
+                </div>
+            </div>
+            <!-- 点 C -->
+            <div class="point-group">
+                <span class="point-label">C</span>
+                <div class="coord-input">
+                    <input type="number" id="cx" value="0.25" step="0.05" placeholder="X"> 
+                    <input type="number" id="cy" value="-0.55" step="0.05" placeholder="Y"> 
+                    <input type="number" id="cz" value="0.80" step="0.05" placeholder="Z">
+                </div>
+            </div>
+            
+            <div class="btn-group">
+                <button class="btn btn-primary" id="cutBtn">🔪 执行切割 · 更新截面</button>
+                <button class="btn" id="clearCutBtn">🧹 隐藏切面</button>
+            </div>
+        </div>
+        
+        <div class="section-title">🎯 视角控制</div>
+        <div class="view-buttons">
+            <button class="btn" data-view="front">▶ 正视图</button>
+            <button class="btn" data-view="side">◀ 侧视图</button>
+            <button class="btn" data-view="top">⬇ 俯视图</button>
+            <button class="btn" data-view="reset">🔄 重置</button>
+        </div>
+        
+        <div class="result-card">
+            <div style="display: flex; justify-content: space-between; color: #bbd9ff;">
+                <span>📋 当前截面</span>
+                <span id="vertexCountDisplay">—</span>
+            </div>
+            <div id="shapeNameDisplay" class="shape-name">—</div>
+            <div style="font-size: 0.8rem; opacity:0.9;" id="shapeDetail">等待切割...</div>
+        </div>
+        
+        <div class="legend-note">
+            <div><span class="axis-badge" style="background:#ff4d4d;"></span> X轴 (红) &nbsp;&nbsp;<span class="axis-badge" style="background:#6bff6b;"></span> Y轴 (绿) &nbsp;&nbsp;<span class="axis-badge" style="background:#4da6ff;"></span> Z轴 (蓝)</div>
+            <div style="margin-top: 8px;">🟦 半透明立方体 (边长2) &nbsp; | &nbsp; 🔴 红色半透明切面</div>
+            <div>🟡 亮黄色轮廓 = 截面多边形</div>
+            <div style="margin-top: 10px;">💡 鼠标拖拽旋转 / 滚轮缩放 / 右键平移<br>✏️ 修改坐标后点击「执行切割」</div>
+        </div>
+        <div style="margin-top: auto; font-size: 0.7rem; text-align: center; opacity:0.6;">空间几何 · 透视切割实验室 | 三点定面</div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <!-- 使用 importmap 管理 Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化场景 ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#0b1119');
+        // 添加科技感雾效
+        scene.fog = new THREE.FogExp2('#0b1119', 0.012);
+        
+        // --- 相机 (透视) ---
+        const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.set(3.5, 2.8, 5.5);
+        camera.lookAt(0, 0, 0);
+        
+        // --- 渲染器 ---
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+        
+        // CSS2渲染器用于坐标轴标签
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(container.clientWidth, container.clientHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';  // 让点击穿透
+        container.appendChild(labelRenderer.domElement);
+        
+        // --- 轨道控制器 ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.rotateSpeed = 1.0;
+        controls.zoomSpeed = 1.2;
+        controls.enablePan = true;
+        controls.target.set(0, 0, 0);
+        controls.update();
+        
+        // --- 灯光系统 (营造科技感立体光照) ---
+        const ambientLight = new THREE.AmbientLight(0x404c66, 0.55);
+        scene.add(ambientLight);
+        
+        const dirLight1 = new THREE.DirectionalLight(0xcce5ff, 1.2);
+        dirLight1.position.set(2, 5, 3);
+        dirLight1.castShadow = true;
+        dirLight1.receiveShadow = true;
+        dirLight1.shadow.mapSize.width = 1024;
+        dirLight1.shadow.mapSize.height = 1024;
+        const d = 4;
+        dirLight1.shadow.camera.left = -d;
+        dirLight1.shadow.camera.right = d;
+        dirLight1.shadow.camera.top = d;
+        dirLight1.shadow.camera.bottom = -d;
+        dirLight1.shadow.camera.near = 1;
+        dirLight1.shadow.camera.far = 15;
+        dirLight1.shadow.bias = -0.0005;
+        scene.add(dirLight1);
+        
+        const dirLight2 = new THREE.DirectionalLight(0xffddbb, 0.7);
+        dirLight2.position.set(-3, 2, -2);
+        scene.add(dirLight2);
+        
+        const fillLight = new THREE.PointLight(0x446688, 0.5);
+        fillLight.position.set(1, 1, 3);
+        scene.add(fillLight);
+        
+        const backLight = new THREE.PointLight(0x335577, 0.4);
+        backLight.position.set(-2, 1, -4);
+        scene.add(backLight);
+        
+        // 添加星空粒子 (科技感)
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 2000;
+        const starPositions = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount * 3; i+=3) {
+            starPositions[i] = (Math.random() - 0.5) * 200;
+            starPositions[i+1] = (Math.random() - 0.5) * 200;
+            starPositions[i+2] = (Math.random() - 0.5) * 200;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starsMaterial = new THREE.PointsMaterial({color: 0xddeeff, size: 0.12, transparent: true});
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(stars);
+        
+        // 网格地面 (半透明)
+        const gridHelper = new THREE.GridHelper(8, 20, 0x3a7bbf, 0x1f3a5f);
+        gridHelper.position.y = -1.2;
+        scene.add(gridHelper);
+        
+        // 辅助轴线 (带箭头更直观)
+        function addAxis() {
+            const axisHelper = new THREE.AxesHelper(3.5);
+            scene.add(axisHelper);
+            
+            // 添加文字标签 (X, Y, Z)
+            const makeLabel = (text, color, pos) => {
+                const div = document.createElement('div');
+                div.textContent = text;
+                div.style.color = color;
+                div.style.fontSize = '20px';
+                div.style.fontWeight = 'bold';
+                div.style.textShadow = '0 0 10px currentColor';
+                div.style.pointerEvents = 'none';
+                const label = new CSS2DObject(div);
+                label.position.copy(pos);
+                scene.add(label);
+            };
+            makeLabel('X', '#ff6666', new THREE.Vector3(3.8, -0.2, 0.0));
+            makeLabel('Y', '#66ff66', new THREE.Vector3(0.0, 3.8, 0.2));
+            makeLabel('Z', '#66aaff', new THREE.Vector3(0.0, -0.2, 3.8));
+        }
+        addAxis();
+        
+        // --- 核心物体: 半透明立方体 (边长2, 中心0,0,0) ---
+        const cubeSize = 2;
+        const cubeGeo = new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize);
+        const cubeMat = new THREE.MeshStandardMaterial({
+            color: 0x3a8fe0,
+            transparent: true,
+            opacity: 0.28,
+            roughness: 0.25,
+            metalness: 0.1,
+            emissive: new THREE.Color(0x112233),
+            side: THREE.DoubleSide
+        });
+        const cube = new THREE.Mesh(cubeGeo, cubeMat);
+        cube.castShadow = true;
+        cube.receiveShadow = true;
+        scene.add(cube);
+        
+        // 立方体边框 (亮色)
+        const edges = new THREE.EdgesGeometry(cubeGeo);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x8ab8ff }));
+        cube.add(line); // 边框随cube移动
+        
+        // 添加顶点小球标记 (可选)
+        const sphereGeo = new THREE.SphereGeometry(0.035, 6, 6);
+        const sphereMat = new THREE.MeshStandardMaterial({ color: 0xffaa55, emissive: new THREE.Color(0x442200) });
+        const corners = [
+            [-1,-1,-1], [1,-1,-1], [1,-1,1], [-1,-1,1],
+            [-1,1,-1], [1,1,-1], [1,1,1], [-1,1,1]
+        ];
+        corners.forEach(pos => {
+            const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+            sphere.position.set(pos[0], pos[1], pos[2]);
+            cube.add(sphere);
+        });
+        
+        // --- 用于切割的可视化元素 (动态更新) ---
+        let cutPlaneMesh = null;      // 红色半透明平面
+        let intersectionLine = null;  // 黄色轮廓线
+        
+        // 创建平面Mesh的容器组 (方便替换)
+        const cutGroup = new THREE.Group();
+        scene.add(cutGroup);
+        
+        // --- 工具函数: 计算平面与立方体的交线 (返回多边形顶点数组) ---
+        function computeIntersectionPolygon(A, B, C) {
+            // 计算平面法向量 (归一化)
+            const ab = new THREE.Vector3().subVectors(B, A);
+            const ac = new THREE.Vector3().subVectors(C, A);
+            const normal = new THREE.Vector3().crossVectors(ab, ac).normalize();
+            if (normal.length() < 0.001) return { polygon: [], normal: null, d: 0 }; // 共线
+            
+            const d = normal.dot(A);
+            
+            // 立方体范围: [-1, 1] 各轴
+            const points = [];
+            const eps = 1e-6;
+            
+            // 12条棱 (两个顶点)
+            const edgesCube = [
+                // 底面4条
+                [[-1,-1,-1], [ 1,-1,-1]], [[ 1,-1,-1], [ 1,-1, 1]], [[ 1,-1, 1], [-1,-1, 1]], [[-1,-1, 1], [-1,-1,-1]],
+                // 顶面4条
+                [[-1, 1,-1], [ 1, 1,-1]], [[ 1, 1,-1], [ 1, 1, 1]], [[ 1, 1, 1], [-1, 1, 1]], [[-1, 1, 1], [-1, 1,-1]],
+                // 垂直4条
+                [[-1,-1,-1], [-1, 1,-1]], [[ 1,-1,-1], [ 1, 1,-1]], [[ 1,-1, 1], [ 1, 1, 1]], [[-1,-1, 1], [-1, 1, 1]]
+            ];
+            
+            edgesCube.forEach(edge => {
+                const p1 = new THREE.Vector3(edge[0][0], edge[0][1], edge[0][2]);
+                const p2 = new THREE.Vector3(edge[1][0], edge[1][1], edge[1][2]);
+                const dir = new THREE.Vector3().subVectors(p2, p1);
+                const denominator = normal.dot(dir);
+                if (Math.abs(denominator) < eps) return;
+                const t = (d - normal.dot(p1)) / denominator;
+                if (t >= 0 && t <= 1) {
+                    const point = p1.clone().add(dir.multiplyScalar(t));
+                    // 去重
+                    const exists = points.some(p => p.distanceTo(point) < 0.001);
+                    if (!exists) points.push(point);
+                }
+            });
+            
+            if (points.length < 3) return { polygon: [], normal, d };
+            
+            // 排序: 将点转换到平面2D坐标系，按角度排序
+            const center = new THREE.Vector3();
+            points.forEach(p => center.add(p));
+            center.divideScalar(points.length);
+            
+            // 构建基向量
+            const tempX = new THREE.Vector3(1, 0, 0);
+            let u = new THREE.Vector3().crossVectors(normal, tempX);
+            if (u.length() < 0.1) u = new THREE.Vector3().crossVectors(normal, new THREE.Vector3(0, 1, 0));
+            u.normalize();
+            const v = new THREE.Vector3().crossVectors(normal, u).normalize();
+            
+            points.sort((a, b) => {
+                const da = new THREE.Vector3().subVectors(a, center);
+                const db = new THREE.Vector3().subVectors(b, center);
+                const ang_a = Math.atan2(da.dot(v), da.dot(u));
+                const ang_b = Math.atan2(db.dot(v), db.dot(u));
+                return ang_a - ang_b;
+            });
+            
+            return { polygon: points, normal, d };
+        }
+        
+        // 更新切割可视化
+        function updateCutVisualization(A, B, C) {
+            // 清除旧内容
+            while(cutGroup.children.length) cutGroup.remove(cutGroup.children[0]);
+            
+            const { polygon, normal, d } = computeIntersectionPolygon(A, B, C);
+            
+            // 更新UI中的截面信息
+            const shapeNameEl = document.getElementById('shapeNameDisplay');
+            const vertexCountEl = document.getElementById('vertexCountDisplay');
+            const detailEl = document.getElementById('shapeDetail');
+            
+            if (!normal || polygon.length < 3) {
+                shapeNameEl.textContent = '无效平面';
+                vertexCountEl.textContent = '0 顶点';
+                detailEl.textContent = '三点共线或平面未切割立方体';
+                return;
+            }
+            
+            const count = polygon.length;
+            let shapeName = '';
+            if (count === 3) shapeName = '三角形';
+            else if (count === 4) shapeName = '四边形';
+            else if (count === 5) shapeName = '五边形';
+            else if (count === 6) shapeName = '六边形';
+            else shapeName = `${count}边形`;
+            
+            shapeNameEl.textContent = shapeName;
+            vertexCountEl.textContent = `${count} 个顶点`;
+            detailEl.textContent = `截面为 ${shapeName}，顶点数 ${count}`;
+            
+            // 1. 创建红色半透明切面 (足够大)
+            const planeWidth = 3.5;
+            const planeGeo = new THREE.PlaneGeometry(planeWidth, planeWidth);
+            const planeMat = new THREE.MeshStandardMaterial({
+                color: 0xcc3333,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.42,
+                emissive: new THREE.Color(0x441111),
+                roughness: 0.4
+            });
+            const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+            planeMesh.receiveShadow = false;
+            
+            // 放置平面: 位置 = normal * d
+            const centerPos = normal.clone().multiplyScalar(d);
+            planeMesh.position.copy(centerPos);
+            
+            // 旋转使法线与normal对齐
+            const quaternion = new THREE.Quaternion().setFromUnitVectors(
+                new THREE.Vector3(0, 0, 1),
+                normal.clone().normalize()
+            );
+            planeMesh.quaternion.copy(quaternion);
+            
+            cutGroup.add(planeMesh);
+            
+            // 2. 绘制相交轮廓 (亮黄色)
+            if (polygon.length >= 3) {
+                const linePoints = polygon.concat(polygon[0]); // 闭合
+                const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
+                const lineMat = new THREE.LineBasicMaterial({ color: 0xffdd44, linewidth: 2 }); 
+                const polyLine = new THREE.Line(lineGeo, lineMat);
+                cutGroup.add(polyLine);
+                
+                // 添加顶点小球
+                const sphereSmall = new THREE.SphereGeometry(0.04, 8);
+                const sphereMat2 = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: new THREE.Color(0x553300) });
+                polygon.forEach(pt => {
+                    const ball = new THREE.Mesh(sphereSmall, sphereMat2);
+                    ball.position.copy(pt);
+                    cutGroup.add(ball);
+                });
+            }
+            
+            // 可选: 显示A,B,C三个点 (小标记)
+            [A, B, C].forEach((pt, i) => {
+                const markerGeo = new THREE.SphereGeometry(0.045, 8);
+                const markerMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: new THREE.Color(0x442200) });
+                const marker = new THREE.Mesh(markerGeo, markerMat);
+                marker.position.copy(pt);
+                cutGroup.add(marker);
+            });
+        }
+        
+        // --- 读取输入并执行切割 ---
+        function performCut() {
+            const ax = parseFloat(document.getElementById('ax').value) || 0;
+            const ay = parseFloat(document.getElementById('ay').value) || 0;
+            const az = parseFloat(document.getElementById('az').value) || 0;
+            const bx = parseFloat(document.getElementById('bx').value) || 0;
+            const by = parseFloat(document.getElementById('by').value) || 0;
+            const bz = parseFloat(document.getElementById('bz').value) || 0;
+            const cx = parseFloat(document.getElementById('cx').value) || 0;
+            const cy = parseFloat(document.getElementById('cy').value) || 0;
+            const cz = parseFloat(document.getElementById('cz').value) || 0;
+            
+            const A = new THREE.Vector3(ax, ay, az);
+            const B = new THREE.Vector3(bx, by, bz);
+            const C = new THREE.Vector3(cx, cy, cz);
+            
+            updateCutVisualization(A, B, C);
+        }
+        
+        function clearCut() {
+            while(cutGroup.children.length) cutGroup.remove(cutGroup.children[0]);
+            document.getElementById('shapeNameDisplay').textContent = '—';
+            document.getElementById('vertexCountDisplay').textContent = '—';
+            document.getElementById('shapeDetail').textContent = '切面已隐藏';
+        }
+        
+        // --- 视角切换 (GSAP平滑) ---
+        function setView(position, target) {
+            gsap.to(camera.position, {
+                x: position.x, y: position.y, z: position.z,
+                duration: 1.0, ease: "power2.inOut",
+                onUpdate: () => camera.lookAt(target)
+            });
+            gsap.to(controls.target, {
+                x: target.x, y: target.y, z: target.z,
+                duration: 1.0, ease: "power2.inOut",
+                onUpdate: () => controls.update()
+            });
+        }
+        
+        // --- 绑定UI事件 ---
+        document.getElementById('cutBtn').addEventListener('click', performCut);
+        document.getElementById('clearCutBtn').addEventListener('click', clearCut);
+        
+        // 视角按钮
+        document.querySelectorAll('[data-view]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const view = btn.dataset.view;
+                const target = new THREE.Vector3(0, 0, 0);
+                if (view === 'front') setView(new THREE.Vector3(0, 0, 6), target);
+                else if (view === 'side') setView(new THREE.Vector3(6, 0, 0), target);
+                else if (view === 'top') setView(new THREE.Vector3(0, 6, 0), target);
+                else if (view === 'reset') setView(new THREE.Vector3(3.5, 2.8, 5.5), target);
+            });
+        });
+        
+        // 初始化默认切割 (展示三角形)
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                performCut();
+            }, 100);
+        });
+        
+        // --- 动画循环 & 星空旋转 ---
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            controls.update();
+            stars.rotation.y += 0.0002;
+            
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+        
+        // --- 窗口自适应 ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            renderer.setSize(width, height);
+            labelRenderer.setSize(width, height);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+        }
+        onWindowResize();
+        
+        // 增加一些初始提示
+        console.log('✨ 空间几何透视切割实验室 - 三点定平面，实时显示截面');
+    </script>
+</body>
+</html>

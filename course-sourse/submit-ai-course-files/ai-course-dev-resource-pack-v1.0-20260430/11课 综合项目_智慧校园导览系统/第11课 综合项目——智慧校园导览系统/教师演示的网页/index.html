@@ -1,0 +1,1580 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>标准化规划校园 3D 地图 - AI辅助编程教学示例</title>
+    <!-- =================================================================== -->
+    <!-- 使用前必读：请替换以下 API 密钥                                     -->
+    <!-- 1. 高德地图：搜索 "YOUR_AMAP_WEB_KEY" 和 "YOUR_AMAP_SECURITY_CODE" -->
+    <!-- 2. 智谱AI：搜索 "YOUR_ZHIPU_API_KEY"                               -->
+    <!-- 具体申请步骤见注释末尾或随附文档。                                   -->
+    <!-- =================================================================== -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background: #e9eef5;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #page-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.78);
+            color: #ffffff;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            z-index: 8;
+            user-select: none;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+
+        #gesture-video {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            width: 180px;
+            height: 135px;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.75);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+            object-fit: cover;
+            opacity: 0.92;
+            z-index: 9;
+            background: #101827;
+            transform: scaleX(-1);
+        }
+
+        #gesture-status {
+            position: fixed;
+            right: 16px;
+            bottom: 159px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.78);
+            color: #fff;
+            font-size: 13px;
+            z-index: 10;
+            user-select: none;
+            pointer-events: none;
+        }
+
+        #weather-card {
+            position: fixed;
+            top: 10px;
+            right: 16px;
+            z-index: 11;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        #weather-temp-btn {
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            color: #fff;
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1;
+            padding: 4px 2px;
+            cursor: pointer;
+            min-width: 0;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+
+        #weather-panel {
+            width: 340px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            padding: 14px;
+            color: #0f172a;
+            display: none;
+        }
+
+        #weather-card.expanded #weather-panel {
+            display: block;
+        }
+
+        .weather-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            gap: 8px;
+        }
+
+        .weather-title {
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        #weather-min-btn {
+            border: 0;
+            border-radius: 6px;
+            background: #e5e7eb;
+            color: #1f2937;
+            font-size: 12px;
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+
+        #weather-desc {
+            font-size: 13px;
+            margin-bottom: 8px;
+            color: #334155;
+        }
+
+        .weather-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 10px;
+            font-size: 12px;
+        }
+
+        .weather-item {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 6px 8px;
+            line-height: 1.3;
+        }
+
+        .weather-label {
+            color: #64748b;
+            font-size: 11px;
+        }
+
+        .weather-value {
+            color: #0f172a;
+            font-weight: 600;
+        }
+
+        #ai-assistant {
+            position: fixed;
+            left: 12px;
+            bottom: 12px;
+            z-index: 12;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        #ai-toggle-btn {
+            border: 0;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.9);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            padding: 10px 14px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        #ai-panel {
+            width: 320px;
+            height: 390px;
+            border-radius: 12px;
+            border: 1px solid rgba(15, 23, 42, 0.1);
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+            display: none;
+            overflow: hidden;
+        }
+
+        #ai-assistant.expanded #ai-panel {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ai-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            background: #f8fafc;
+        }
+
+        .ai-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        #ai-min-btn {
+            border: 0;
+            border-radius: 6px;
+            background: #e5e7eb;
+            color: #111827;
+            font-size: 12px;
+            padding: 4px 8px;
+            cursor: pointer;
+        }
+
+        #ai-messages {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #ffffff;
+        }
+
+        .ai-msg {
+            max-width: 90%;
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 13px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .ai-msg.user {
+            align-self: flex-end;
+            background: #dbeafe;
+            color: #1e3a8a;
+        }
+
+        .ai-msg.assistant {
+            align-self: flex-start;
+            background: #f3f4f6;
+            color: #1f2937;
+        }
+
+        .ai-input-wrap {
+            border-top: 1px solid rgba(15, 23, 42, 0.08);
+            padding: 8px;
+            display: flex;
+            gap: 8px;
+            background: #f8fafc;
+        }
+
+        #ai-input {
+            flex: 1;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 13px;
+            outline: none;
+        }
+
+        #ai-send-btn {
+            border: 0;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            background: #2563eb;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        #ai-send-btn:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        #scene-info-card {
+            position: fixed;
+            min-width: 240px;
+            max-width: 320px;
+            border-radius: 12px;
+            border: 1px solid rgba(15, 23, 42, 0.12);
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
+            color: #0f172a;
+            z-index: 13;
+            display: none;
+            pointer-events: auto;
+            backdrop-filter: blur(4px);
+        }
+
+        #scene-info-card.visible {
+            display: block;
+        }
+
+        .info-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+            background: #f8fafc;
+            border-radius: 12px 12px 0 0;
+        }
+
+        #info-card-title {
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        #info-card-close {
+            border: 0;
+            border-radius: 6px;
+            background: #e5e7eb;
+            color: #111827;
+            font-size: 12px;
+            padding: 3px 8px;
+            cursor: pointer;
+        }
+
+        #info-card-body {
+            padding: 10px 12px 12px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 6px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .info-item {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 6px 8px;
+        }
+
+        .info-key {
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .info-val {
+            color: #0f172a;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="page-header">智慧校园导览</div>
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+    <script src="https://cdn.jsdelivr.net/npm/blueimp-md5@2.19.0/js/md5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <video id="gesture-video" autoplay muted playsinline></video>
+    <div id="gesture-status">手势状态：初始化中</div>
+    <div id="weather-card">
+        <button id="weather-temp-btn" type="button">--°C</button>
+        <div id="weather-panel">
+            <div class="weather-header">
+                <div id="weather-city" class="weather-title">天气加载中</div>
+                <button id="weather-min-btn" type="button">最小化</button>
+            </div>
+            <div id="weather-desc">--</div>
+            <div class="weather-grid">
+                <div class="weather-item">
+                    <div class="weather-label">温度</div>
+                    <div id="weather-temp-detail" class="weather-value">--°C</div>
+                </div>
+                <div class="weather-item">
+                    <div class="weather-label">风况</div>
+                    <div id="weather-wind" class="weather-value">--</div>
+                </div>
+                <div class="weather-item">
+                    <div class="weather-label">湿度</div>
+                    <div id="weather-humidity" class="weather-value">--</div>
+                </div>
+                <div class="weather-item">
+                    <div class="weather-label">更新时间</div>
+                    <div id="weather-report-time" class="weather-value">--</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="ai-assistant">
+        <button id="ai-toggle-btn" type="button">AI 助手</button>
+        <div id="ai-panel">
+            <div class="ai-header">
+                <div class="ai-title">智谱AI助手</div>
+                <button id="ai-min-btn" type="button">最小化</button>
+            </div>
+            <div id="ai-messages"></div>
+            <div class="ai-input-wrap">
+                <input id="ai-input" type="text" placeholder="输入问题，回车发送" />
+                <button id="ai-send-btn" type="button">发送</button>
+            </div>
+        </div>
+    </div>
+    <div id="scene-info-card">
+        <div class="info-card-header">
+            <div id="info-card-title">建筑信息</div>
+            <button id="info-card-close" type="button">关闭</button>
+        </div>
+        <div id="info-card-body"></div>
+    </div>
+
+    <script type="module">
+        import * as THREE from "three";
+        import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+        // ======================== API 配置区（请替换以下占位符） ========================
+        // 1. 高德地图 Web 端 Key 和安全密钥（需在 lbs.amap.com 申请）
+        const AMAP_WEATHER_KEY = "f537686dc6b40a368646d38fa915053b";          // 替换为你的高德 Web 端 Key
+        const AMAP_WEATHER_SECRET = "bbcd6f41ebc1a5a6c6580fb91d63da95"; // 替换为你的安全密钥
+        // 2. 智谱 AI 大模型 API Key（需在 open.bigmodel.cn 申请）
+        const ZHIPU_API_KEY = "17cb94b16fbf43739473ff198e92ff3b.TNJfEmg0pOmB49gh";            // 替换为你的智谱 AI API Key
+        const ZHIPU_CHAT_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
+        const ZHIPU_MODEL = "glm-4-flash";
+        // ============================================================================
+
+        const mapData = {
+            campusMeta: {
+                campusName: "标准化规划校园",
+                originDesc: "全局坐标原点：行政楼中心点(0,0)",
+                coordinateRule: "X轴：西负东正 | Z轴：北正南负 | Y轴：建筑总高度(米)",
+                colorRule: "不同功能区固定专属配色，用于Three.js材质批量区分",
+                note: "图中灰色留白区域，全部为校园车行+人行道路"
+            },
+            categoryColorMap: {
+                "学生宿舍区": "#ff9800",
+                "教师宿舍区": "#ffb74d",
+                "运动场馆区": "#ef5350",
+                "办公阅览区": "#81c784",
+                "生活服务区": "#ba68c8",
+                "教学区": "#64b5f6",
+                "广场休闲区": "#e1bee7",
+                "道路": "#cccccc"
+            },
+            buildingList: [
+                { id: 1, name: "行政楼", category: "办公阅览区", color: "#81c784", center: { x: 0, z: 0 }, size: { width: 120, depth: 80 }, heightY: 15 },
+                { id: 2, name: "图书馆", category: "办公阅览区", color: "#81c784", center: { x: -130, z: 0 }, size: { width: 120, depth: 80 }, heightY: 15 },
+                { id: 3, name: "医务室", category: "办公阅览区", color: "#81c784", center: { x: 260, z: -30 }, size: { width: 110, depth: 70 }, heightY: 12 },
+                { id: 4, name: "室外操场", category: "运动场馆区", color: "#ef5350", center: { x: -130, z: 130 }, size: { width: 140, depth: 160 }, heightY: 2 },
+                { id: 5, name: "游泳馆", category: "运动场馆区", color: "#ef5350", center: { x: 0, z: 150 }, size: { width: 120, depth: 70 }, heightY: 9 },
+                { id: 6, name: "室内体育馆", category: "运动场馆区", color: "#ef5350", center: { x: 0, z: 70 }, size: { width: 120, depth: 70 }, heightY: 12 },
+                { id: 7, name: "1号食堂", category: "生活服务区", color: "#ba68c8", center: { x: -130, z: -70 }, size: { width: 120, depth: 60 }, heightY: 9 },
+                { id: 8, name: "2号食堂", category: "生活服务区", color: "#ba68c8", center: { x: 260, z: -75 }, size: { width: 80, depth: 40 }, heightY: 9 },
+                { id: 9, name: "超市", category: "生活服务区", color: "#ba68c8", center: { x: 260, z: 40 }, size: { width: 110, depth: 70 }, heightY: 9 },
+                { id: 10, name: "西侧文化广场", category: "广场休闲区", color: "#e1bee7", center: { x: -10, z: -70 }, size: { width: 110, depth: 50 }, heightY: 0.2 },
+                { id: 11, name: "东侧文化广场", category: "广场休闲区", color: "#e1bee7", center: { x: 130, z: -60 }, size: { width: 90, depth: 70 }, heightY: 0.2 },
+                { id: 12, name: "学生宿舍楼1", category: "学生宿舍区", color: "#ff9800", center: { x: -260, z: 145 }, size: { width: 90, depth: 40 }, heightY: 24 },
+                { id: 13, name: "学生宿舍楼2", category: "学生宿舍区", color: "#ff9800", center: { x: -260, z: 105 }, size: { width: 90, depth: 40 }, heightY: 24 },
+                { id: 14, name: "学生宿舍楼3", category: "学生宿舍区", color: "#ff9800", center: { x: -260, z: 65 }, size: { width: 90, depth: 40 }, heightY: 24 },
+                { id: 15, name: "学生宿舍楼4", category: "学生宿舍区", color: "#ff9800", center: { x: -260, z: 25 }, size: { width: 90, depth: 40 }, heightY: 24 },
+                { id: 16, name: "学生宿舍楼5", category: "学生宿舍区", color: "#ff9800", center: { x: -260, z: -15 }, size: { width: 90, depth: 40 }, heightY: 24 },
+                { id: 17, name: "学生宿舍楼6", category: "学生宿舍区", color: "#ff9800", center: { x: -260, z: -55 }, size: { width: 90, depth: 40 }, heightY: 24 },
+                { id: 20, name: "教师宿舍楼1", category: "教师宿舍区", color: "#ffb74d", center: { x: 140, z: 145 }, size: { width: 90, depth: 40 }, heightY: 27 },
+                { id: 21, name: "教师宿舍楼2", category: "教师宿舍区", color: "#ffb74d", center: { x: 140, z: 105 }, size: { width: 90, depth: 40 }, heightY: 27 },
+                { id: 22, name: "教师宿舍楼3", category: "教师宿舍区", color: "#ffb74d", center: { x: 140, z: 65 }, size: { width: 90, depth: 40 }, heightY: 27 },
+                { id: 23, name: "教师宿舍楼4", category: "教师宿舍区", color: "#ffb74d", center: { x: 140, z: 25 }, size: { width: 90, depth: 40 }, heightY: 27 },
+                { id: 24, name: "教师宿舍楼5", category: "教师宿舍区", color: "#ffb74d", center: { x: 260, z: 145 }, size: { width: 90, depth: 40 }, heightY: 27 },
+                { id: 25, name: "教师宿舍楼6", category: "教师宿舍区", color: "#ffb74d", center: { x: 260, z: 105 }, size: { width: 90, depth: 40 }, heightY: 27 },
+                { id: 26, name: "生物教学楼", category: "教学区", color: "#64b5f6", center: { x: -260, z: -180 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 27, name: "地理教学楼", category: "教学区", color: "#64b5f6", center: { x: -130, z: -180 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 28, name: "物理教学楼", category: "教学区", color: "#64b5f6", center: { x: 0, z: -180 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 29, name: "音乐教学楼", category: "教学区", color: "#64b5f6", center: { x: 140, z: -180 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 30, name: "美术教学楼", category: "教学区", color: "#64b5f6", center: { x: 260, z: -180 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 31, name: "政史教学楼", category: "教学区", color: "#64b5f6", center: { x: -260, z: -240 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 32, name: "文化教学楼", category: "教学区", color: "#64b5f6", center: { x: -130, z: -240 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 33, name: "数学教学楼", category: "教学区", color: "#64b5f6", center: { x: 0, z: -240 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 34, name: "体育教学楼", category: "教学区", color: "#64b5f6", center: { x: 140, z: -240 }, size: { width: 110, depth: 50 }, heightY: 18 },
+                { id: 35, name: "信息教学楼", category: "教学区", color: "#64b5f6", center: { x: 260, z: -240 }, size: { width: 110, depth: 50 }, heightY: 18 }
+            ],
+            entranceList: [
+                { id: 101, name: "北门", type: "主出入口", position: { x: 0, z: 260 } },
+                { id: 102, name: "南门", type: "主出入口", position: { x: 0, z: -280 } },
+                { id: 103, name: "西门", type: "侧出入口", position: { x: -330, z: 0 } },
+                { id: 104, name: "东门", type: "侧出入口", position: { x: 330, z: 0 } }
+            ],
+            landscapeList: [
+                { id: 301, name: "西侧文化广场", type: "plaza", color: "#e1bee7", center: { x: -10, z: -70 }, size: { width: 110, depth: 50 }, heightY: 0.2 },
+                { id: 302, name: "东侧文化广场", type: "plaza", color: "#e1bee7", center: { x: 130, z: -60 }, size: { width: 90, depth: 70 }, heightY: 0.2 }
+            ],
+            roadAreaList: [
+                { id: 201, name: "东西横向主路", color: "#cccccc", center: { x: 0, z: -115 }, size: { width: 720, depth: 30 }, heightY: 0.1 },
+                { id: 202, name: "西侧纵向主路", color: "#cccccc", center: { x: -195, z: 10 }, size: { width: 30, depth: 480 }, heightY: 0.1 },
+                { id: 203, name: "中间纵向主路", color: "#cccccc", center: { x: 65, z: 10 }, size: { width: 30, depth: 480 }, heightY: 0.1 },
+                { id: 204, name: "东侧纵向主路", color: "#cccccc", center: { x: 200, z: 10 }, size: { width: 30, depth: 480 }, heightY: 0.1 }
+            ],
+            roadNodeList: [
+                { id: 401, name: "路口A", position: { x: -195, z: -115 } },
+                { id: 402, name: "路口B", position: { x: 65, z: -115 } },
+                { id: 403, name: "路口C", position: { x: 200, z: -115 } },
+                { id: 404, name: "北侧中轴", position: { x: 65, z: 180 } },
+                { id: 405, name: "南侧中轴", position: { x: 65, z: -220 } },
+                { id: 406, name: "西门联络点", position: { x: -300, z: 0 } },
+                { id: 407, name: "东门联络点", position: { x: 300, z: 0 } }
+            ]
+        };
+
+        let scene, camera, renderer, controls;
+        const zoomState = { velocity: 0, pointerNdc: new THREE.Vector2(0, 0) };
+        const BUILDING_GAP = 8;
+        const raycaster = new THREE.Raycaster();
+        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const zoomAnchor = new THREE.Vector3();
+        const tempVecA = new THREE.Vector3();
+        const tempVecB = new THREE.Vector3();
+        const statusEl = document.getElementById("gesture-status");
+        const gestureVideo = document.getElementById("gesture-video");
+        const weatherCardEl = document.getElementById("weather-card");
+        const weatherTempBtnEl = document.getElementById("weather-temp-btn");
+        const weatherMinBtnEl = document.getElementById("weather-min-btn");
+        const weatherCityEl = document.getElementById("weather-city");
+        const weatherDescEl = document.getElementById("weather-desc");
+        const weatherTempDetailEl = document.getElementById("weather-temp-detail");
+        const weatherWindEl = document.getElementById("weather-wind");
+        const weatherHumidityEl = document.getElementById("weather-humidity");
+        const weatherReportTimeEl = document.getElementById("weather-report-time");
+        const aiAssistantEl = document.getElementById("ai-assistant");
+        const aiToggleBtnEl = document.getElementById("ai-toggle-btn");
+        const aiPanelEl = document.getElementById("ai-panel");
+        const aiMinBtnEl = document.getElementById("ai-min-btn");
+        const aiMessagesEl = document.getElementById("ai-messages");
+        const aiInputEl = document.getElementById("ai-input");
+        const aiSendBtnEl = document.getElementById("ai-send-btn");
+        const sceneInfoCardEl = document.getElementById("scene-info-card");
+        const infoCardTitleEl = document.getElementById("info-card-title");
+        const infoCardBodyEl = document.getElementById("info-card-body");
+        const infoCardCloseEl = document.getElementById("info-card-close");
+        let amapJsSdkPromise = null;
+        let aiSending = false;
+        let isFlying = false;
+        const flyTargetCameraPos = new THREE.Vector3();
+        const flyTargetLookAt = new THREE.Vector3();
+        const FLY_POS_LERP_ALPHA = 0.12;
+        const FLY_TARGET_LERP_ALPHA = 0.12;
+        const FLY_ARRIVE_EPS = 0.25;
+        let currentHighlightedMesh = null;
+        let currentHighlightBackup = null;
+        const flyBox = new THREE.Box3();
+        const flyCenter = new THREE.Vector3();
+        const flySize = new THREE.Vector3();
+        const pickMouseNdc = new THREE.Vector2();
+        const aiConversation = [];
+        const weatherSnapshot = {
+            ready: false,
+            city: "--",
+            weather: "--",
+            temperature: "--",
+            winddirection: "--",
+            windpower: "--",
+            humidity: "--",
+            reporttime: "--"
+        };
+        const STATIC_CAMPUS_KB = `
+【第一部分：全局基础知识】
+- 当前所在位置：标准化规划校园（地球科学探索基地）
+- 坐标原点：行政楼中心点（X:0, Z:0）
+- 出入口：北门（主出入口）、南门（主出入口）、西门（侧出入口）、东门（侧出入口）
+- 功能区：教学区、办公阅览区、运动场馆区、生活服务区、学生宿舍区、教师宿舍区、广场休闲区
+
+【第二部分：核心建筑与业务规则】
+- 教学区共10栋，集中在校园南侧上下两排
+- 地理教学楼：07:00-22:30；有地形模拟沙盘与气象观测看板，是重点推荐点位
+- 其他教学楼（生物、物理、音乐、美术、政史、文化、数学、体育、信息）：07:30-21:30
+- 图书馆：工作日08:00-22:30，周末/节假日09:00-22:00；需刷校园卡
+- 行政楼：工作日08:30-17:30
+- 医务室：24小时值班
+- 室外操场：西北区域，全天开放，含400米跑道和足球场
+- 室内体育馆与游泳馆：09:00-22:00；游泳馆每周一上午闭馆维护
+- 学生宿舍区（1-6栋）：西侧纵向排列，门禁23:30
+- 教师宿舍区（1-6栋）：东侧，靠近东门
+- 食堂：早餐06:30-09:00，午餐11:00-13:30，晚餐17:00-19:30；夜宵仅1号食堂20:00-22:30
+- 超市：07:00-23:00，位于东侧，2号食堂北边
+
+【回答风格要求】
+- 你叫“海豚”，是校园探索向导
+- 语气活泼、友好、简洁、可执行
+- 优先使用知识库和实时天气，若信息缺失要明确说明“当前页面暂无该数据”
+`.trim();
+        const AI_FEW_SHOT = [
+            {
+                role: "user",
+                content: "图书馆几点开关门？"
+            },
+            {
+                role: "assistant",
+                content: "我是海豚向导～图书馆工作日是 08:00-22:30，周末和节假日是 09:00-22:00，入馆记得带校园卡刷卡哦。"
+            },
+            {
+                role: "user",
+                content: "生物教学楼在哪里？"
+            },
+            {
+                role: "assistant",
+                content: "别着急，我带你走。生物教学楼在校园南侧教学区靠西位置，和地理教学楼相邻，从行政楼往南走穿过主路后继续向西就能看到。"
+            }
+        ];
+        const pinchState = {
+            active: false,
+            lastPoint: null
+        };
+
+        function toWorldPos(pos) {
+            return { x: pos.x, z: -pos.z };
+        }
+
+        function hexToColor(hex, fallback = "#90a4ae") {
+            return new THREE.Color(hex || fallback);
+        }
+
+        function resolveCategoryColor(category, fallback = "#90a4ae") {
+            return mapData.categoryColorMap[category] || fallback;
+        }
+
+        function drawRoundedRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function createLabelSprite(text, color = "#1f2937") {
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            const fontSize = 42;
+            const padX = 24;
+            const padY = 16;
+
+            ctx.font = `700 ${fontSize}px "Microsoft YaHei", sans-serif`;
+            const textWidth = Math.ceil(ctx.measureText(text).width);
+            canvas.width = textWidth + padX * 2;
+            canvas.height = fontSize + padY * 2;
+
+            ctx.font = `700 ${fontSize}px "Microsoft YaHei", sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            drawRoundedRect(ctx, 0, 0, canvas.width, canvas.height, 14);
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(0,0,0,0.15)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = color;
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.needsUpdate = true;
+
+            const material = new THREE.SpriteMaterial({
+                map: texture,
+                transparent: true,
+                depthTest: false,
+                depthWrite: false
+            });
+
+            const sprite = new THREE.Sprite(material);
+            sprite.renderOrder = 999;
+            const aspect = canvas.width / canvas.height;
+            const worldHeight = 9;
+            sprite.scale.set(worldHeight * aspect, worldHeight, 1);
+            return sprite;
+        }
+
+        function addLabel(text, x, y, z, color) {
+            const sprite = createLabelSprite(text, color);
+            sprite.position.set(x, y, z);
+            scene.add(sprite);
+        }
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xe9eef5);
+            scene.fog = new THREE.Fog(0xe9eef5, 700, 1800);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 4000);
+            camera.position.set(0, 420, 760);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            document.body.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 10, 0);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.1;
+            controls.enableZoom = false;
+            controls.minDistance = 260;
+            controls.maxDistance = 1300;
+            controls.maxPolarAngle = Math.PI / 2 - 0.04;
+            controls.rotateSpeed = 0.45;
+            controls.panSpeed = 0.5;
+
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0xbfd5c6, 0.65);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(260, 380, 220);
+            scene.add(dirLight);
+
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(1800, 1800),
+                new THREE.MeshStandardMaterial({ color: 0xdfe7d8, roughness: 0.95, metalness: 0.02 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.y = -0.02;
+            scene.add(ground);
+
+            const grid = new THREE.GridHelper(900, 45, 0x9fb0bf, 0xc8d3de);
+            grid.position.y = 0.01;
+            scene.add(grid);
+
+            renderBuildings();
+            renderEntrances();
+            renderLandscapes();
+            renderRoadNodes();
+            frameCampusBuildingsOnLoad();
+
+            addLabel(mapData.campusMeta.campusName, 0, 52, 0, "#0f172a");
+
+            renderer.domElement.addEventListener("pointermove", onPointerMove);
+            renderer.domElement.addEventListener("wheel", onWheelZoom, { passive: false });
+            renderer.domElement.addEventListener("click", onSceneClick);
+            window.addEventListener("resize", onWindowResize);
+            infoCardCloseEl?.addEventListener("click", hideSceneInfoCard);
+            initWeatherCard();
+            initAiAssistant();
+            initGestureRecognition();
+        }
+
+        function onPointerMove(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            zoomState.pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            zoomState.pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function onWheelZoom(event) {
+            event.preventDefault();
+            const delta = THREE.MathUtils.clamp(event.deltaY, -40, 40);
+            zoomState.velocity += delta * 0.00008;
+            zoomState.velocity = THREE.MathUtils.clamp(zoomState.velocity, -0.02, 0.02);
+        }
+
+        function frameCampusBuildingsOnLoad() {
+            const box = new THREE.Box3();
+            let hasBuilding = false;
+
+            scene.traverse((obj) => {
+                if (obj.isMesh && obj.userData?.isBuilding === true) {
+                    box.expandByObject(obj);
+                    hasBuilding = true;
+                }
+            });
+
+            if (!hasBuilding) {
+                return;
+            }
+
+            const sphere = box.getBoundingSphere(new THREE.Sphere());
+            const halfFovY = THREE.MathUtils.degToRad(camera.fov * 0.5);
+            const halfFovX = Math.atan(Math.tan(halfFovY) * camera.aspect);
+            const minHalfFov = Math.min(halfFovX, halfFovY);
+
+            const fitDistance = (sphere.radius / Math.sin(minHalfFov)) * 0.6;
+
+            const viewDir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+            camera.position.copy(sphere.center).add(viewDir.multiplyScalar(fitDistance));
+            controls.target.copy(sphere.center);
+
+            controls.minDistance = Math.max(80, fitDistance * 0.45);
+            controls.maxDistance = Math.max(controls.maxDistance, fitDistance * 2.4);
+
+            camera.updateProjectionMatrix();
+            controls.update();
+        }
+
+        function hideSceneInfoCard() {
+            if (!sceneInfoCardEl) return;
+            sceneInfoCardEl.classList.remove("visible");
+        }
+
+        function getBuildingOpenTime(building) {
+            if (!building) return "暂无";
+            if (building.name === "图书馆") return "工作日 08:00-22:30；周末 09:00-22:00";
+            if (building.name === "行政楼") return "工作日 08:30-17:30";
+            if (building.name === "医务室") return "24小时值班";
+            if (["室内体育馆", "游泳馆"].includes(building.name)) return "09:00-22:00";
+            if (building.name.includes("教学楼")) {
+                if (building.name === "地理教学楼") return "07:00-22:30";
+                return "07:30-21:30";
+            }
+            if (building.name.includes("食堂")) return "早餐06:30-09:00；午餐11:00-13:30；晚餐17:00-19:30";
+            if (building.name === "超市") return "07:00-23:00";
+            if (building.name.includes("宿舍")) return "门禁 23:30";
+            if (building.name.includes("操场")) return "全天开放";
+            return "暂无";
+        }
+
+        function makeInfoItem(label, value) {
+            return `<div class="info-item"><div class="info-key">${label}</div><div class="info-val">${value}</div></div>`;
+        }
+
+        function showSceneInfoCard(title, html, clickX, clickY) {
+            if (!sceneInfoCardEl || !infoCardTitleEl || !infoCardBodyEl) return;
+            infoCardTitleEl.textContent = title;
+            infoCardBodyEl.innerHTML = html;
+            sceneInfoCardEl.classList.add("visible");
+
+            const margin = 12;
+            const headerBottom = 52;
+            const cardW = sceneInfoCardEl.offsetWidth;
+            const cardH = sceneInfoCardEl.offsetHeight;
+            let left = clickX + 16;
+            let top = clickY + 16;
+
+            if (left + cardW > window.innerWidth - margin) left = clickX - cardW - 16;
+            if (top + cardH > window.innerHeight - margin) top = clickY - cardH - 16;
+
+            left = Math.max(margin, Math.min(left, window.innerWidth - cardW - margin));
+            top = Math.max(headerBottom + 8, Math.min(top, window.innerHeight - cardH - margin));
+            sceneInfoCardEl.style.left = `${left}px`;
+            sceneInfoCardEl.style.top = `${top}px`;
+        }
+
+        function onSceneClick(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pickMouseNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            pickMouseNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pickMouseNdc, camera);
+
+            const intersections = raycaster.intersectObjects(scene.children, true);
+            const picked = intersections.find((hit) => {
+                const u = hit.object?.userData || {};
+                return hit.object?.isMesh && (u.isBuilding === true || u.isEntrance === true);
+            });
+
+            if (!picked) {
+                hideSceneInfoCard();
+                return;
+            }
+
+            const u = picked.object.userData;
+            if (u.isBuilding) {
+                const building = mapData.buildingList.find((b) => String(b.id) === String(u.id));
+                if (!building) {
+                    hideSceneInfoCard();
+                    return;
+                }
+                const html = [
+                    makeInfoItem("分类", building.category || "未知"),
+                    makeInfoItem("坐标", `(${building.center?.x ?? "-"}, ${building.center?.z ?? "-"})`),
+                    makeInfoItem("占地", `${building.size?.width ?? "-"} × ${building.size?.depth ?? "-"} m`),
+                    makeInfoItem("高度", `${building.heightY ?? "-"} m`),
+                    makeInfoItem("开放时间", getBuildingOpenTime(building))
+                ].join("");
+                showSceneInfoCard(building.name || "建筑信息", html, event.clientX, event.clientY);
+                return;
+            }
+
+            if (u.isEntrance) {
+                const entrance = mapData.entranceList.find((e) => String(e.id) === String(u.id));
+                if (!entrance) {
+                    hideSceneInfoCard();
+                    return;
+                }
+                const html = [
+                    makeInfoItem("类型", entrance.type || "未知"),
+                    makeInfoItem("坐标", `(${entrance.position?.x ?? "-"}, ${entrance.position?.z ?? "-"})`),
+                    makeInfoItem("说明", entrance.type === "主出入口" ? "校园主通行入口" : "校园侧向出入口")
+                ].join("");
+                showSceneInfoCard(entrance.name || "出入口信息", html, event.clientX, event.clientY);
+            }
+        }
+
+        function setGestureStatus(text) {
+            if (statusEl) statusEl.textContent = text;
+        }
+
+        function setWeatherExpanded(expanded) {
+            if (weatherCardEl) weatherCardEl.classList.toggle("expanded", expanded);
+        }
+
+        function setWeatherError(message) {
+            weatherTempBtnEl.textContent = "--°C";
+            weatherCityEl.textContent = "天气获取失败";
+            weatherDescEl.textContent = message || "请稍后重试";
+            weatherTempDetailEl.textContent = "--°C";
+            weatherWindEl.textContent = "--";
+            weatherHumidityEl.textContent = "--";
+            weatherReportTimeEl.textContent = "--";
+            weatherSnapshot.ready = false;
+        }
+
+        function normalizeLiveWeather(raw = {}, fallbackCity = "") {
+            return {
+                province: raw.province || "",
+                city: raw.city || fallbackCity || "",
+                weather: raw.weather || "--",
+                temperature: raw.temperature || raw.temp || "--",
+                winddirection: raw.winddirection || raw.windDirection || "--",
+                windpower: raw.windpower || raw.windPower || "--",
+                humidity: raw.humidity || "--",
+                reporttime: raw.reporttime || raw.reportTime || "--"
+            };
+        }
+
+        function updateWeatherUI(live) {
+            const cityText = `${live.province || ""}${live.city || ""}`.trim() || "当前位置";
+            const weatherText = live.weather || "--";
+            const temperatureText = `${live.temperature || "--"}°C`;
+            const windText = `${live.winddirection || "--"}风 ${live.windpower || "--"}级`;
+            const humidityText = `${live.humidity || "--"}%`;
+            const reportTimeText = live.reporttime || "--";
+
+            weatherTempBtnEl.textContent = temperatureText;
+            weatherCityEl.textContent = cityText;
+            weatherDescEl.textContent = weatherText;
+            weatherTempDetailEl.textContent = temperatureText;
+            weatherWindEl.textContent = windText;
+            weatherHumidityEl.textContent = humidityText;
+            weatherReportTimeEl.textContent = reportTimeText;
+
+            weatherSnapshot.ready = true;
+            weatherSnapshot.city = cityText;
+            weatherSnapshot.weather = live.weather || "--";
+            weatherSnapshot.temperature = live.temperature || "--";
+            weatherSnapshot.winddirection = live.winddirection || "--";
+            weatherSnapshot.windpower = live.windpower || "--";
+            weatherSnapshot.humidity = live.humidity || "--";
+            weatherSnapshot.reporttime = live.reporttime || "--";
+        }
+
+        function signAmapParams(params) {
+            const md5Fn = window.md5;
+            if (!md5Fn || !AMAP_WEATHER_SECRET) return "";
+            const queryText = Object.keys(params).sort().map((key) => `${key}=${params[key]}`).join("&");
+            return md5Fn(queryText + AMAP_WEATHER_SECRET);
+        }
+
+        function loadAmapJsSdk() {
+            if (window.AMap) return Promise.resolve(window.AMap);
+            if (amapJsSdkPromise) return amapJsSdkPromise;
+
+            amapJsSdkPromise = new Promise((resolve, reject) => {
+                window._AMapSecurityConfig = { securityJsCode: bbcd6f41ebc1a5a6c6580fb91d63da95 };
+                const script = document.createElement("script");
+                script.src = `https://webapi.amap.com/maps?v=2.0&key=${f537686dc6b40a368646d38fa915053b}&plugin=AMap.CitySearch,AMap.Weather`;
+                script.async = true;
+                script.onload = () => window.AMap ? resolve(window.AMap) : reject(new Error("AMap JSAPI 加载失败"));
+                script.onerror = () => reject(new Error("AMap JSAPI 网络加载失败"));
+                document.body.appendChild(script);
+            });
+            return amapJsSdkPromise;
+        }
+
+        async function getWeatherViaJsSdk() {
+            const AMap = await loadAmapJsSdk();
+            const cityInfo = await new Promise((resolve, reject) => {
+                AMap.plugin(["AMap.CitySearch"], () => {
+                    const citySearch = new AMap.CitySearch();
+                    citySearch.getLocalCity((status, result) => {
+                        if (status === "complete" && result && (result.city || result.adcode)) {
+                            resolve({ city: result.city || "", adcode: result.adcode || "" });
+                        } else {
+                            reject(new Error("JSAPI 城市定位失败"));
+                        }
+                    });
+                });
+            });
+
+            const liveRaw = await new Promise((resolve, reject) => {
+                AMap.plugin(["AMap.Weather"], () => {
+                    const weather = new AMap.Weather();
+                    const targetCity = cityInfo.adcode || cityInfo.city;
+                    weather.getLive(targetCity, (err, data) => {
+                        if (err) reject(new Error(typeof err === "string" ? err : "JSAPI 天气查询失败"));
+                        else {
+                            const live = data && data.live ? data.live : data;
+                            if (!live) reject(new Error("JSAPI 天气数据为空"));
+                            else resolve(live);
+                        }
+                    });
+                });
+            });
+            return normalizeLiveWeather(liveRaw, cityInfo.city);
+        }
+
+        function buildAmapParams(extraParams = {}, signatureMode = "all", callbackName = "") {
+            const base = { ...extraParams, key: AMAP_WEATHER_KEY, output: "JSON" };
+            if (callbackName) base.callback = callbackName;
+
+            if (signatureMode === "none") return base;
+
+            let paramsForSig;
+            if (signatureMode === "core") {
+                const coreKeys = ["key", "city", "extensions", "ip"];
+                paramsForSig = {};
+                coreKeys.forEach((k) => { if (base[k] !== undefined && base[k] !== null && base[k] !== "") paramsForSig[k] = base[k]; });
+            } else if (signatureMode === "noCallback") {
+                paramsForSig = { ...base };
+                delete paramsForSig.callback;
+            } else {
+                paramsForSig = { ...base };
+            }
+
+            const sig = signAmapParams(paramsForSig);
+            if (sig) base.sig = sig;
+            return base;
+        }
+
+        function amapJsonp(path, extraParams = {}, signatureMode = "all") {
+            return new Promise((resolve, reject) => {
+                const callbackName = `amap_jsonp_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+                const params = buildAmapParams(extraParams, signatureMode, callbackName);
+                const query = new URLSearchParams(params).toString();
+                const script = document.createElement("script");
+                const timeoutId = setTimeout(() => { cleanup(); reject(new Error("天气请求超时")); }, 12000);
+                const cleanup = () => {
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    delete window[callbackName];
+                    clearTimeout(timeoutId);
+                };
+                window[callbackName] = (payload) => { cleanup(); resolve(payload); };
+                script.src = `https://restapi.amap.com${path}?${query}`;
+                script.onerror = () => { cleanup(); reject(new Error("天气请求失败")); };
+                document.body.appendChild(script);
+            });
+        }
+
+        async function amapFetch(path, extraParams = {}, signatureMode = "all") {
+            const params = buildAmapParams(extraParams, signatureMode);
+            const query = new URLSearchParams(params).toString();
+            const resp = await fetch(`https://restapi.amap.com${path}?${query}`, { method: "GET" });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            return resp.json();
+        }
+
+        async function amapRequestWithFallback(path, extraParams = {}) {
+            const plans = [
+                { transport: "fetch", signatureMode: "all", label: "fetch+allSig" },
+                { transport: "jsonp", signatureMode: "noCallback", label: "jsonp+noCallbackSig" },
+                { transport: "jsonp", signatureMode: "core", label: "jsonp+coreSig" },
+                { transport: "jsonp", signatureMode: "all", label: "jsonp+allSig" },
+                { transport: "jsonp", signatureMode: "none", label: "jsonp+noSig" }
+            ];
+            let lastError = null;
+            for (const plan of plans) {
+                try {
+                    const payload = plan.transport === "fetch"
+                        ? await amapFetch(path, extraParams, plan.signatureMode)
+                        : await amapJsonp(path, extraParams, plan.signatureMode);
+                    if (payload && payload.status === "1") return payload;
+                    const apiMsg = payload ? `${payload.info || "status!=1"} (${payload.infocode || "-"})` : "空响应";
+                    lastError = new Error(`${plan.label} -> ${apiMsg}`);
+                } catch (error) {
+                    lastError = new Error(`${plan.label} -> ${error.message}`);
+                }
+            }
+            throw lastError || new Error("天气服务调用失败");
+        }
+
+        async function loadWeatherByIp() {
+            try {
+                try {
+                    const liveFromJs = await getWeatherViaJsSdk();
+                    updateWeatherUI(liveFromJs);
+                    return;
+                } catch (jsErr) {
+                    console.warn("[Weather] JSAPI 通道失败，回退到 REST 通道:", jsErr.message);
+                }
+                const ipPayload = await amapRequestWithFallback("/v3/ip");
+                const adcode = ipPayload.adcode;
+                const weatherPayload = await amapRequestWithFallback("/v3/weather/weatherInfo", { city: adcode, extensions: "base" });
+                if (!weatherPayload.lives || !weatherPayload.lives[0]) throw new Error("天气接口返回为空");
+                updateWeatherUI(normalizeLiveWeather(weatherPayload.lives[0]));
+            } catch (error) {
+                console.error("[Weather] 获取失败:", error);
+                if (String(error.message).includes("USERKEY_PLAT_NOMATCH")) {
+                    setWeatherError("Key平台不匹配，请在高德控制台把该Key配置为 Web端(JSAPI) 并加入 127.0.0.1 白名单");
+                } else {
+                    setWeatherError(error.message);
+                }
+            }
+        }
+
+        function initWeatherCard() {
+            if (!weatherCardEl) return;
+            setWeatherExpanded(false);
+            weatherTempBtnEl.addEventListener("click", () => setWeatherExpanded(true));
+            weatherMinBtnEl.addEventListener("click", () => setWeatherExpanded(false));
+            loadWeatherByIp();
+            setInterval(loadWeatherByIp, 15 * 60 * 1000);
+        }
+
+        function buildMapDataContext() {
+            const categoryCount = {};
+            mapData.buildingList.forEach((item) => { categoryCount[item.category] = (categoryCount[item.category] || 0) + 1; });
+            const categoryText = Object.entries(categoryCount).map(([name, count]) => `${name}${count}栋`).join("；");
+            const entranceText = mapData.entranceList.map((e) => `${e.name}(${e.type})@(${e.position.x},${e.position.z})`).join("；");
+            const keyBuildings = mapData.buildingList.filter((b) => ["行政楼", "图书馆", "地理教学楼", "生物教学楼", "室外操场", "1号食堂", "2号食堂", "超市"].includes(b.name)).map((b) => `${b.name}[id=${b.id}]@(${b.center.x},${b.center.z})`).join("；");
+            const idIndex = mapData.buildingList.map((b) => `${b.id}:${b.name}`).join("，");
+            return [`mapData建筑总数：${mapData.buildingList.length}`, `mapData分区统计：${categoryText}`, `mapData出入口：${entranceText}`, `mapData关键建筑坐标：${keyBuildings}`, `mapData建筑ID索引：${idIndex}`].join("\n");
+        }
+
+        function buildWeatherContext() {
+            if (!weatherSnapshot.ready) return "当前天气：页面暂未成功获取天气数据。";
+            return `当前天气：${weatherSnapshot.city}，${weatherSnapshot.weather}，温度${weatherSnapshot.temperature}°C，风向${weatherSnapshot.winddirection}，风力${weatherSnapshot.windpower}级，湿度${weatherSnapshot.humidity}%，更新时间${weatherSnapshot.reporttime}。`;
+        }
+
+        function buildAiSystemPrompt() {
+            return [
+                "你是“海豚”，一个校园3D导览助手。",
+                "你的任务：优先依据【实时天气】+【mapData结构化信息】+【校园知识库】回答问题。",
+                "回答要求：不要只给干巴巴的数字；请结合 mapData 的坐标关系（谁在谁的东/西/南/北）、建筑大小与高度、以及实时天气，给出生动、探索式的回答。",
+                "表达风格：先给结论，再给路径或依据；可使用“海豚向导”的活泼语气。",
+                "若用户问位置：优先描述相对方位，再补充从行政楼出发的路线建议。",
+                "若开放时间没有明确数据：允许做合理推测，但必须明确标注“以下为推测时间，仅供参考”。",
+                "若仍缺少关键数据：明确说“当前页面暂无该数据”。",
+                "当用户明确询问某栋建筑在哪里/怎么去时，请返回 JSON 字段 action：{type:'FOCUS_BUILDING', targetId: 对应建筑ID}。",
+                "你的输出必须是纯JSON对象，不要加```代码块```。格式固定：{\"text\":\"给用户看的回答\",\"action\":{\"type\":\"FOCUS_BUILDING\",\"targetId\":数字,\"targetName\":\"建筑名\"}}。",
+                "若不需要联动，action 返回 null。",
+                "", "【实时天气】", buildWeatherContext(),
+                "", "【mapData结构化信息】", buildMapDataContext(),
+                "", "【校园知识库】", STATIC_CAMPUS_KB
+            ].join("\n");
+        }
+
+        function getMeshMaterials(mesh) {
+            return Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        }
+
+        function findBuildingMeshById(buildingId) {
+            let found = null;
+            scene.traverse((obj) => {
+                if (!found && obj.isMesh && obj.userData && obj.userData.isBuilding === true && String(obj.userData.id) === String(buildingId)) {
+                    found = obj;
+                }
+            });
+            return found;
+        }
+
+        function clearCurrentHighlight() {
+            if (!currentHighlightedMesh || !currentHighlightBackup) return;
+            currentHighlightBackup.forEach((item) => {
+                item.mat.emissive.copy(item.emissive);
+                item.mat.emissiveIntensity = item.emissiveIntensity;
+            });
+            currentHighlightedMesh = null;
+            currentHighlightBackup = null;
+        }
+
+        function highlightBuilding(mesh) {
+            clearCurrentHighlight();
+            const backup = [];
+            getMeshMaterials(mesh).forEach((mat) => {
+                if (mat && mat.emissive) {
+                    backup.push({ mat, emissive: mat.emissive.clone(), emissiveIntensity: mat.emissiveIntensity !== undefined ? mat.emissiveIntensity : 1 });
+                    mat.emissive.setHex(0xffeb3b);
+                    mat.emissiveIntensity = 1.25;
+                }
+            });
+            currentHighlightedMesh = mesh;
+            currentHighlightBackup = backup.length ? backup : null;
+        }
+
+        function startFlyToBuilding(mesh) {
+            flyBox.setFromObject(mesh);
+            flyBox.getCenter(flyCenter);
+            flyBox.getSize(flySize);
+            flyTargetLookAt.copy(flyCenter);
+            const yOffset = Math.max(120, flySize.y * 3.0);
+            const zOffset = Math.max(150, flySize.z * 2.2);
+            const xOffset = Math.max(30, flySize.x * 0.35);
+            flyTargetCameraPos.set(flyCenter.x + xOffset, flyCenter.y + yOffset, flyCenter.z + zOffset);
+            zoomState.velocity = 0;
+            isFlying = true;
+        }
+
+        function focusBuildingById(buildingId) {
+            const targetMesh = findBuildingMeshById(buildingId);
+            if (!targetMesh) { console.warn("[Focus] 未找到建筑ID:", buildingId); return false; }
+            highlightBuilding(targetMesh);
+            startFlyToBuilding(targetMesh);
+            return true;
+        }
+
+        function focusBuildingByName(nameText) {
+            const q = String(nameText || "").trim();
+            if (!q) return false;
+
+            const exact = mapData.buildingList.find((b) => b.name === q);
+            if (exact) return focusBuildingById(exact.id);
+
+            const normalized = q.replace(/\s+/g, "");
+            const sorted = [...mapData.buildingList].sort((a, b) => b.name.length - a.name.length);
+            const fuzzy = sorted.find((b) => normalized.includes(String(b.name).replace(/\s+/g, "")));
+            if (fuzzy) return focusBuildingById(fuzzy.id);
+
+            const aliasMap = [
+                { keys: ["图书馆"], id: 2 }, { keys: ["操场", "田径场"], id: 4 }, { keys: ["游泳馆"], id: 5 },
+                { keys: ["体育馆", "室内体育馆"], id: 6 }, { keys: ["一号食堂", "1号食堂"], id: 7 },
+                { keys: ["二号食堂", "2号食堂"], id: 8 }, { keys: ["超市"], id: 9 }, { keys: ["行政楼"], id: 1 },
+                { keys: ["医务室"], id: 3 }
+            ];
+            for (const item of aliasMap) if (item.keys.some((k) => normalized.includes(k))) return focusBuildingById(item.id);
+            return false;
+        }
+
+        function tryLocalFocusByUserText(userText) {
+            const text = String(userText || "").trim();
+            if (!text) return false;
+            const hit = focusBuildingByName(text);
+            if (hit) console.log("[Focus] 本地语义兜底触发:", text);
+            return hit;
+        }
+
+        function parseAiStructuredPayload(rawText) {
+            const text = String(rawText || "").trim();
+            if (!text) return { text: "", action: null };
+            const tryParse = (source) => { try { const obj = JSON.parse(source); if (obj && typeof obj === "object") return obj; } catch { } return null; };
+            const directObj = tryParse(text);
+            if (directObj) return { text: sanitizeAiDisplayText(directObj.text || ""), action: directObj.action || null };
+            const fencedMatch = text.match(/```json\s*([\s\S]*?)\s*```/i);
+            if (fencedMatch && fencedMatch[1]) {
+                const fencedObj = tryParse(fencedMatch[1]);
+                if (fencedObj) return { text: sanitizeAiDisplayText(fencedObj.text || ""), action: fencedObj.action || null };
+            }
+            for (let i = text.lastIndexOf("{"); i >= 0; i = text.lastIndexOf("{", i - 1)) {
+                const maybeJson = text.slice(i).trim();
+                const obj = tryParse(maybeJson);
+                if (obj && typeof obj === "object" && ("text" in obj || "action" in obj)) {
+                    const prefix = text.slice(0, i).trim();
+                    return { text: sanitizeAiDisplayText(obj.text || prefix), action: obj.action || null };
+                }
+            }
+            return { text: sanitizeAiDisplayText(text), action: null };
+        }
+
+        function sanitizeAiDisplayText(rawText) {
+            let output = String(rawText || "");
+            output = output.replace(/```[\s\S]*?```/g, " ");
+            output = output.replace(/\{\s*"text"\s*:\s*[\s\S]*?"action"\s*:\s*[\s\S]*?\}\s*$/g, " ");
+            const lines = output.split(/\r?\n/);
+            const cleanedLines = lines.filter((line) => {
+                const t = line.trim();
+                if (!t) return false;
+                if (t === "{" || t === "}" || t === ";" || t === ",") return false;
+                if (/^[a-zA-Z_$][\w$-]*\s*:\s*[^：]+;?\s*$/.test(t)) return false;
+                if (/^[`~!@#$%^&*()_+\-=\[\]{}|\\;:'",.<>/?]+$/.test(t)) return false;
+                return true;
+            });
+            output = cleanedLines.join("\n");
+            output = output.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+            return output.trim();
+        }
+
+        function handleAiAction(payload) {
+            const action = payload?.action;
+            if (!action || action.type !== "FOCUS_BUILDING") return;
+            if (action.targetId !== undefined && action.targetId !== null) focusBuildingById(action.targetId);
+            else if (action.targetName) focusBuildingByName(action.targetName);
+        }
+
+        function setAiExpanded(expanded) {
+            if (aiAssistantEl) aiAssistantEl.classList.toggle("expanded", expanded);
+        }
+
+        function appendAiMessage(role, text) {
+            if (!aiMessagesEl) return;
+            const messageEl = document.createElement("div");
+            messageEl.className = `ai-msg ${role}`;
+            messageEl.textContent = text;
+            aiMessagesEl.appendChild(messageEl);
+            aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+        }
+
+        function extractZhipuContent(payload) {
+            const content = payload?.choices?.[0]?.message?.content;
+            if (typeof content === "string") return content;
+            if (Array.isArray(content)) return content.map((item) => typeof item === "string" ? item : item?.text || "").join("").trim();
+            return "";
+        }
+
+        async function requestZhipuAnswer(userText) {
+            const messages = [
+                { role: "system", content: buildAiSystemPrompt() },
+                ...AI_FEW_SHOT,
+                ...aiConversation.slice(-12),
+                { role: "user", content: userText }
+            ];
+            const resp = await fetch(ZHIPU_CHAT_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: `Bearer ${ZHIPU_API_KEY}` },
+                body: JSON.stringify({ model: ZHIPU_MODEL, temperature: 0.7, messages })
+            });
+            if (!resp.ok) {
+                let detail = `HTTP ${resp.status}`;
+                try { const errJson = await resp.json(); detail = errJson?.error?.message || errJson?.msg || detail; } catch { }
+                throw new Error(detail);
+            }
+            const data = await resp.json();
+            const rawAnswer = extractZhipuContent(data);
+            if (!rawAnswer) throw new Error("AI未返回有效内容");
+            return parseAiStructuredPayload(rawAnswer);
+        }
+
+        async function sendAiMessage() {
+            if (aiSending || !aiInputEl || !aiSendBtnEl) return;
+            const text = aiInputEl.value.trim();
+            if (!text) return;
+
+            aiInputEl.value = "";
+            appendAiMessage("user", text);
+            tryLocalFocusByUserText(text);
+            aiSending = true;
+            aiSendBtnEl.disabled = true;
+            appendAiMessage("assistant", "正在思考中...");
+
+            try {
+                const aiPayload = await requestZhipuAnswer(text);
+                handleAiAction(aiPayload);
+                const answerText = aiPayload.text || "我已经为你联动了场景。";
+                aiConversation.push({ role: "user", content: text }, { role: "assistant", content: answerText });
+                if (aiConversation.length > 20) aiConversation.splice(0, aiConversation.length - 20);
+                const loadingEl = aiMessagesEl.lastElementChild;
+                if (loadingEl) loadingEl.textContent = answerText;
+            } catch (error) {
+                const loadingEl = aiMessagesEl.lastElementChild;
+                const message = `请求失败：${error.message}`;
+                if (loadingEl) loadingEl.textContent = message;
+                else appendAiMessage("assistant", message);
+            } finally {
+                aiSending = false;
+                aiSendBtnEl.disabled = false;
+                aiInputEl.focus();
+            }
+        }
+
+        function initAiAssistant() {
+            if (!aiAssistantEl || !aiToggleBtnEl || !aiMinBtnEl || !aiInputEl || !aiSendBtnEl) return;
+            setAiExpanded(false);
+            appendAiMessage("assistant", "嗨，我是海豚向导。你可以问我当前天气、建筑位置、开放时间和校园路线。");
+            aiToggleBtnEl.addEventListener("click", () => { setAiExpanded(true); aiInputEl.focus(); });
+            aiMinBtnEl.addEventListener("click", () => setAiExpanded(false));
+            aiSendBtnEl.addEventListener("click", sendAiMessage);
+            aiInputEl.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); sendAiMessage(); } });
+        }
+
+        function applyPinchPan(deltaX, deltaY) {
+            const viewDistance = camera.position.distanceTo(controls.target);
+            const panScale = viewDistance * 1.45;
+            const forward = new THREE.Vector3();
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            if (forward.lengthSq() < 1e-6) return;
+            forward.normalize();
+            const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+            const panOffset = new THREE.Vector3();
+            panOffset.addScaledVector(right, -deltaX * panScale);
+            panOffset.addScaledVector(forward, deltaY * panScale);
+            camera.position.add(panOffset);
+            controls.target.add(panOffset);
+        }
+
+        function processHandLandmarks(landmarks) {
+            const thumbTip = landmarks[4];
+            const indexTip = landmarks[8];
+            const pinchCenter = { x: (thumbTip.x + indexTip.x) / 2, y: (thumbTip.y + indexTip.y) / 2 };
+            const pinchDistance = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+            const pinchStartThreshold = 0.045;
+            const pinchEndThreshold = 0.065;
+            const isPinching = pinchState.active ? pinchDistance < pinchEndThreshold : pinchDistance < pinchStartThreshold;
+
+            if (!isPinching) {
+                pinchState.active = false;
+                pinchState.lastPoint = null;
+                setGestureStatus("手势状态：等待捏合");
+                return;
+            }
+            if (pinchState.lastPoint) {
+                const moveX = pinchCenter.x - pinchState.lastPoint.x;
+                const moveY = pinchCenter.y - pinchState.lastPoint.y;
+                applyPinchPan(moveX, moveY);
+            }
+            pinchState.lastPoint = pinchCenter;
+            pinchState.active = true;
+            setGestureStatus("手势状态：捏合平移中");
+        }
+
+        async function initGestureRecognition() {
+            const HandsLib = window.Hands;
+            const CameraLib = window.Camera;
+            if (!HandsLib || !CameraLib) { setGestureStatus("手势状态：依赖加载失败"); return; }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setGestureStatus("手势状态：浏览器不支持摄像头"); return; }
+            try {
+                const hands = new HandsLib({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+                hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.72, minTrackingConfidence: 0.7 });
+                hands.onResults((results) => {
+                    const list = results.multiHandLandmarks;
+                    if (!list || list.length === 0) {
+                        pinchState.active = false;
+                        pinchState.lastPoint = null;
+                        setGestureStatus("手势状态：未检测到手");
+                        return;
+                    }
+                    processHandLandmarks(list[0]);
+                });
+                const cameraFeed = new CameraLib(gestureVideo, { onFrame: async () => { await hands.send({ image: gestureVideo }); }, width: 640, height: 480 });
+                await cameraFeed.start();
+                setGestureStatus("手势状态：已启动，捏合可平移");
+            } catch (error) {
+                setGestureStatus("手势状态：摄像头权限被拒绝");
+                console.error(error);
+            }
+        }
+
+        function renderBuildings() {
+            mapData.buildingList.forEach((item) => {
+                if (item.category === "广场休闲区") return;
+                const size = item.size || { width: 40, depth: 40 };
+                const width = Math.max(12, size.width - BUILDING_GAP);
+                const depth = Math.max(12, size.depth - BUILDING_GAP);
+                const center = toWorldPos(item.center || { x: 0, z: 0 });
+                const height = Math.max(0.2, item.heightY || 10);
+                const color = item.color || resolveCategoryColor(item.category);
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshStandardMaterial({ color: hexToColor(color), roughness: 0.72, metalness: 0.05 }));
+                mesh.userData = { id: item.id, isBuilding: true, name: item.name };
+                mesh.position.set(center.x, height / 2, center.z);
+                scene.add(mesh);
+                addLabel(item.name, center.x, Math.max(7, height + 7), center.z, "#1e293b");
+            });
+        }
+
+        function renderEntrances() {
+            mapData.entranceList.forEach((item) => {
+                const color = item.type === "主出入口" ? "#d32f2f" : "#ef5350";
+                const mesh = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 10, 24), new THREE.MeshStandardMaterial({ color: hexToColor(color), roughness: 0.4, metalness: 0.15 }));
+                mesh.userData = { id: item.id, isEntrance: true, name: item.name };
+                const pos = toWorldPos(item.position);
+                mesh.position.set(pos.x, 5, pos.z);
+                scene.add(mesh);
+                addLabel(item.name, pos.x, 14, pos.z, "#7f1d1d");
+            });
+        }
+
+        function renderLandscapes() {
+            mapData.landscapeList.forEach((item) => {
+                const size = item.size || { width: 60, depth: 60 };
+                const center = toWorldPos(item.center || { x: 0, z: 0 });
+                const color = item.color || resolveCategoryColor("广场休闲区");
+                const y = Math.max(0.03, item.heightY || 0.05);
+                const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size.width, size.depth), new THREE.MeshStandardMaterial({ color: hexToColor(color), side: THREE.DoubleSide, roughness: 0.92, metalness: 0.01 }));
+                mesh.rotation.x = -Math.PI / 2;
+                mesh.position.set(center.x, y, center.z);
+                scene.add(mesh);
+                addLabel(item.name, center.x, 6, center.z, "#4c1d95");
+            });
+            mapData.roadAreaList.forEach((item) => {
+                const size = item.size || { width: 80, depth: 20 };
+                const center = toWorldPos(item.center || { x: 0, z: 0 });
+                const color = item.color || resolveCategoryColor("道路");
+                const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size.width, size.depth), new THREE.MeshStandardMaterial({ color: hexToColor(color), side: THREE.DoubleSide, roughness: 1.0, metalness: 0.0 }));
+                mesh.rotation.x = -Math.PI / 2;
+                mesh.position.set(center.x, Math.max(0.02, item.heightY || 0.05), center.z);
+                scene.add(mesh);
+                addLabel(item.name, center.x, 5.5, center.z, "#374151");
+            });
+        }
+
+        function renderRoadNodes() {
+            mapData.roadNodeList.forEach((item) => {
+                const mesh = new THREE.Mesh(new THREE.SphereGeometry(2.8, 18, 18), new THREE.MeshStandardMaterial({ color: 0xffeb3b, roughness: 0.35, metalness: 0.2 }));
+                const pos = toWorldPos(item.position);
+                mesh.position.set(pos.x, 2.8, pos.z);
+                scene.add(mesh);
+                addLabel(item.name, pos.x, 9, pos.z, "#713f12");
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (Math.abs(zoomState.velocity) > 0.00001) {
+                raycaster.setFromCamera(zoomState.pointerNdc, camera);
+                const hasHit = raycaster.ray.intersectPlane(groundPlane, zoomAnchor);
+                if (!hasHit) zoomAnchor.copy(controls.target);
+                const scale = 1 + zoomState.velocity;
+                tempVecA.copy(camera.position).sub(zoomAnchor).multiplyScalar(scale);
+                tempVecB.copy(controls.target).sub(zoomAnchor).multiplyScalar(scale);
+                const nextCam = tempVecA.add(zoomAnchor);
+                const nextTarget = tempVecB.add(zoomAnchor);
+                const nextDistance = nextCam.distanceTo(nextTarget);
+                if (nextDistance >= controls.minDistance && nextDistance <= controls.maxDistance) {
+                    camera.position.copy(nextCam);
+                    controls.target.copy(nextTarget);
+                }
+                zoomState.velocity *= 0.78;
+            } else zoomState.velocity = 0;
+
+            if (isFlying) {
+                camera.position.lerp(flyTargetCameraPos, FLY_POS_LERP_ALPHA);
+                controls.target.lerp(flyTargetLookAt, FLY_TARGET_LERP_ALPHA);
+                const cameraArrived = camera.position.distanceTo(flyTargetCameraPos) < FLY_ARRIVE_EPS;
+                const targetArrived = controls.target.distanceTo(flyTargetLookAt) < FLY_ARRIVE_EPS;
+                if (cameraArrived && targetArrived) {
+                    camera.position.copy(flyTargetCameraPos);
+                    controls.target.copy(flyTargetLookAt);
+                    isFlying = false;
+                }
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        init();
+        animate();
+    </script>
+    <!-- 说明：本示例中高德地图 Key 和智谱 AI Key 均已替换为占位符，请根据上方注释申请并替换 -->
+</body>
+
+</html>
